@@ -268,7 +268,8 @@ body {
 }
 
 [data-theme="dark"] .btn-lime,
-[data-theme="dark"] .btn-round {
+[data-theme="dark"] .btn-round,
+[data-theme="dark"] .bg-\[\#d5f518\] {
   color: #0d0e0d !important;
 }
 

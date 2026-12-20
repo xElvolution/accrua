@@ -1,8 +1,49 @@
 "use client";
 import Link from "next/link";
+import { motion, useInView } from "motion/react";
 import { ArrowUpRight, Layers, Terminal } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useOverview } from "../useOverview";
 import { short, usdc } from "@/lib/types";
+
+function ScrollCounter({
+  value,
+  prefix = "",
+  decimals = 0,
+}: {
+  value: number;
+  prefix?: string;
+  decimals?: number;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { once: true, amount: 0.35 });
+  const [display, setDisplay] = useState(0);
+
+  useEffect(() => {
+    if (!inView) return;
+    const t0 = performance.now();
+    const dur = 750;
+    let raf = 0;
+    function tick(now: number) {
+      const p = Math.min(1, (now - t0) / dur);
+      const ease = 1 - Math.pow(1 - p, 3);
+      setDisplay(value * ease);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    }
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [inView, value]);
+
+  return (
+    <span ref={ref} className="tnum">
+      {prefix}
+      {display.toLocaleString("en-US", {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      })}
+    </span>
+  );
+}
 
 export function LiveSnapshot() {
   const { data } = useOverview(15000);
@@ -15,48 +56,67 @@ export function LiveSnapshot() {
   const takePct = activeNote ? Math.round(activeNote.takeRateBps / 100) : 20;
   const sellerPct = 100 - takePct;
 
+  const revNum = vault ? Number(vault.stats.lifetimeRevenue) / 1e7 : 6188;
+  const callsNum = vault ? vault.stats.lifetimePayments : 17;
+  const backersNum = vault ? Number(vault.stats.lifetimeToBackers) / 1e7 : 1239.4;
+
   const stats = [
     {
       label: "Lifetime x402 Routed",
-      value: vault ? "$" + usdc(vault.stats.lifetimeRevenue) : "$6,188.00",
+      node: <ScrollCounter value={revNum} prefix="$" decimals={2} />,
       sub: "USDC settled on Testnet",
     },
     {
       label: "Paid API Calls Split",
-      value: vault ? String(vault.stats.lifetimePayments) : "17",
+      node: <ScrollCounter value={callsNum} decimals={0} />,
       sub: "Deterministic vault syncs",
     },
     {
       label: "Backer Payouts",
-      value: vault ? "$" + usdc(vault.stats.lifetimeToBackers) : "$1,239.40",
+      node: <ScrollCounter value={backersNum} prefix="$" decimals={2} />,
       sub: "Claimable pro-rata",
     },
     {
       label: "Current Ledger",
-      value: data?.ledger ? "#" + data.ledger.toLocaleString() : "Live RPC",
+      node: (
+        <span className="tnum">
+          {data?.ledger ? "#" + data.ledger.toLocaleString() : "Live RPC"}
+        </span>
+      ),
       sub: vault ? short(vault.id, 6, 4) : "Stellar Soroban",
     },
   ];
 
   return (
-    <section className="py-16 md:py-24">
+    <section id="protocol" className="py-16 md:py-24">
       <div className="wrap">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {stats.map((s) => (
-            <div
+          {stats.map((s, idx) => (
+            <motion.div
               key={s.label}
-              className="surface-card rounded-2xl border border-[var(--hair)] bg-[var(--surface)] px-5 py-4 shadow-[0_6px_24px_rgba(10,18,14,0.03)]"
+              initial={{ opacity: 0, y: 22, scale: 0.985 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.55, delay: idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
+              whileHover={{ y: -3 }}
+              className="surface-card rounded-2xl border border-[var(--hair)] bg-[var(--surface)] px-5 py-4 shadow-[0_6px_24px_rgba(10,18,14,0.03)] transition-colors hover:border-[#10b981]/40"
             >
               <p className="mono text-[10.5px] uppercase tracking-[0.14em] text-[var(--muted)]">{s.label}</p>
-              <p className="tnum mt-2 text-[24px] font-bold tracking-tight text-[var(--ink)] md:text-[28px]">
-                {s.value}
+              <p className="mt-2 text-[24px] font-bold tracking-tight text-[var(--ink)] md:text-[28px]">
+                {s.node}
               </p>
               <p className="mt-1 text-[12px] text-[var(--grey)]">{s.sub}</p>
-            </div>
+            </motion.div>
           ))}
         </div>
 
-        <div className="mt-20 grid gap-6 lg:grid-cols-12 lg:items-end">
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+          className="mt-20 grid gap-6 lg:grid-cols-12 lg:items-end"
+        >
           <div className="lg:col-span-7">
             <span className="eyebrow">Live Infrastructure</span>
             <h2 className="h-display mt-4 text-[38px] sm:text-[48px] md:text-[56px]">
@@ -68,12 +128,18 @@ export function LiveSnapshot() {
           <p className="text-[16px] leading-relaxed text-[var(--grey)] lg:col-span-5">
             Every HTTP 402 payment settles straight into a Soroban revenue vault. Backers get paid first at the agreed take rate, and the seller receives the remainder automatically.
           </p>
-        </div>
+        </motion.div>
 
-        <div className="mt-10 grid gap-6 lg:grid-cols-2">
+        <motion.div
+          initial={{ opacity: 0, y: 26, scale: 0.99 }}
+          whileInView={{ opacity: 1, y: 0, scale: 1 }}
+          viewport={{ once: true, amount: 0.18 }}
+          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+          className="mt-10 grid gap-6 lg:grid-cols-2"
+        >
           <Link
             href="/app/simulator"
-            className="group flex flex-col justify-between rounded-[28px] border border-[var(--hair)] bg-[var(--surface)] p-7 shadow-[0_18px_50px_rgba(10,18,14,0.055)] transition-all duration-300 hover:-translate-y-1 md:p-8"
+            className="group flex flex-col justify-between rounded-[28px] border border-[var(--hair)] bg-[var(--surface)] p-7 shadow-[0_18px_50px_rgba(10,18,14,0.055)] transition-all duration-300 hover:-translate-y-1.5 hover:border-[#10b981]/45 md:p-8"
           >
             <div>
               <div className="flex items-start justify-between gap-4">
@@ -180,7 +246,7 @@ export function LiveSnapshot() {
               </div>
             </div>
           </Link>
-        </div>
+        </motion.div>
       </div>
     </section>
   );

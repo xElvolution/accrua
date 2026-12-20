@@ -218,19 +218,19 @@ export function AppOnboarding() {
                       Everything runs live on Stellar Testnet. Switch roles or connect a wallet anytime.
                     </p>
 
-                    <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
+                    <div className="mt-5 grid gap-3 sm:grid-cols-2">
                       {[
                         {
                           id: "builder" as const,
                           icon: Building2,
-                          title: "I'm a Builder",
-                          desc: "Connect your API, create a revenue vault, and get funded upfront.",
+                          title: "Builder",
+                          desc: "Create a revenue vault and unlock upfront USDC capital.",
                         },
                         {
                           id: "backer" as const,
                           icon: Coins,
-                          title: "I'm a Backer",
-                          desc: "Browse active revenue notes, fund builders, and claim automatic payouts.",
+                          title: "Backer",
+                          desc: "Fund active revenue notes and claim automatic payouts.",
                         },
                       ].map((r) => {
                         const Icon = r.icon;
@@ -241,62 +241,88 @@ export function AppOnboarding() {
                             type="button"
                             onClick={() => setRole(r.id)}
                             className={
-                              "flex flex-col items-start rounded-2xl border p-4 text-left transition-all " +
+                              "group relative flex flex-col items-start rounded-2xl border-[1.5px] p-4.5 text-left transition-all duration-200 " +
                               (selected
-                                ? "border-[#0f1110] bg-[var(--surface-soft)] ring-1 ring-[#0f1110]"
-                                : "border-[var(--hair)] bg-[var(--surface)] hover:border-[var(--muted)]")
+                                ? "border-[#10b981] bg-[#10b981]/[0.06] shadow-[0_8px_24px_rgba(16,185,129,0.09)]"
+                                : "border-[var(--hair)] bg-[var(--surface)] hover:border-[var(--muted)] hover:bg-[var(--surface-soft)]")
                             }
                           >
                             <div className="flex w-full items-center justify-between">
-                              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0f1110] text-[#d5f518]">
-                                <Icon size={15} />
+                              <span
+                                className={
+                                  "flex h-9 w-9 items-center justify-center rounded-xl transition-colors duration-200 " +
+                                  (selected
+                                    ? "bg-[#10b981]/15 text-[#10b981]"
+                                    : "bg-[var(--surface-soft)] text-[var(--grey)] group-hover:text-[var(--ink)]")
+                                }
+                              >
+                                <Icon size={17} strokeWidth={1.9} />
                               </span>
-                              {selected && (
-                                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#10b981] text-white">
-                                  <Check size={12} />
-                                </span>
-                              )}
+                              <span
+                                className={
+                                  "flex h-5 w-5 items-center justify-center rounded-full transition-all duration-200 " +
+                                  (selected
+                                    ? "bg-[#10b981] text-white scale-100"
+                                    : "border border-[var(--hair)] bg-transparent text-transparent")
+                                }
+                              >
+                                <Check size={12} strokeWidth={2.6} />
+                              </span>
                             </div>
-                            <p className="mt-3 text-[14.5px] font-bold text-[var(--ink)]">{r.title}</p>
-                            <p className="mt-1 text-[12.5px] leading-snug text-[var(--grey)]">{r.desc}</p>
+                            <p className="mt-3.5 text-[15px] font-semibold tracking-tight text-[var(--ink)]">
+                              {r.title}
+                            </p>
+                            <p className="mt-1 text-[12.5px] leading-[1.45] text-[var(--grey)]">
+                              {r.desc}
+                            </p>
                           </button>
                         );
                       })}
                     </div>
 
-                    {/* Account Connection Choice */}
-                    <div className="mt-4 rounded-2xl border border-[var(--hair)] bg-[var(--surface-soft)] p-3">
-                      <p className="mono px-1 text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]">
+                    {/* Account Connection Segmented Control */}
+                    <div className="mt-5">
+                      <p className="mono mb-2 px-0.5 text-[10.5px] font-medium uppercase tracking-[0.14em] text-[var(--muted)]">
                         Stellar Testnet Account
                       </p>
-                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                        <button
-                          type="button"
-                          onClick={() => setAccessMode("testnet")}
-                          className={
-                            "flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-[12.5px] font-semibold transition-colors " +
-                            (accessMode === "testnet"
-                              ? "border-[#10b981] bg-[var(--surface)] text-[var(--ink)]"
-                              : "border-transparent text-[var(--grey)] hover:text-[var(--ink)]")
-                          }
-                        >
-                          <Sparkles size={14} className="shrink-0 text-[#10b981]" />
-                          <span>Continue with Testnet Account</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setAccessMode("freighter")}
-                          className={
-                            "flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-[12.5px] font-semibold transition-colors " +
-                            (accessMode === "freighter"
-                              ? "border-[#10b981] bg-[var(--surface)] text-[var(--ink)]"
-                              : "border-transparent text-[var(--grey)] hover:text-[var(--ink)]")
-                          }
-                        >
-                          <Wallet size={14} className="shrink-0 text-[#10b981]" />
-                          <span>Connect Freighter Wallet</span>
-                        </button>
+                      <div className="grid grid-cols-2 rounded-full border border-[var(--hair)] bg-[var(--surface-soft)] p-1">
+                        {(
+                          [
+                            { id: "testnet" as const, icon: Sparkles, label: "Testnet Account" },
+                            { id: "freighter" as const, icon: Wallet, label: "Freighter Wallet" },
+                          ] as const
+                        ).map((opt) => {
+                          const Icon = opt.icon;
+                          const active = accessMode === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setAccessMode(opt.id)}
+                              className={
+                                "relative flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 text-[12.5px] font-semibold transition-colors " +
+                                (active ? "text-[var(--ink)]" : "text-[var(--grey)] hover:text-[var(--ink)]")
+                              }
+                            >
+                              {active && (
+                                <motion.span
+                                  layoutId="onb-access-pill"
+                                  transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                                  className="absolute inset-0 rounded-full border border-[var(--hair)] bg-[var(--surface)] shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+                                />
+                              )}
+                              <Icon
+                                size={14}
+                                className={"relative z-10 shrink-0 " + (active ? "text-[#10b981]" : "text-[var(--muted)]")}
+                              />
+                              <span className="relative z-10">{opt.label}</span>
+                            </button>
+                          );
+                        })}
                       </div>
+                      <p className="mt-2 px-1 text-[11.5px] text-[var(--muted)]">
+                        Instant pre-funded Stellar Testnet signer, or connect Freighter anytime.
+                      </p>
                     </div>
                   </motion.div>
                 )}

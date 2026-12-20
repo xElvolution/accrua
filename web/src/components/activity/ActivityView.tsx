@@ -69,9 +69,9 @@ export function ActivityView() {
     <div className="pb-24">
       <PageHead
         eyebrow="On-Chain Event Ledger"
-        title="Every event,"
-        accent="with its hash."
-        sub="Live Soroban contract events streamed from Stellar Testnet RPC, plus verified transaction hashes from full lifecycle contract runs."
+        title="Transactions"
+        
+        sub="Live Stellar Testnet settlements, funding deposits, and payout claims with direct Stellar Expert links."
       />
 
       <div className="wrap mt-12">

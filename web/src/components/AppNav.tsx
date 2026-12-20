@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
-import { Activity, ArrowLeft, FileSpreadsheet, Layers, Menu, Terminal, Wallet, X } from "lucide-react";
+import { ArrowLeft, Compass, CreditCard, FileText, LayoutDashboard, ListOrdered, Menu, Wallet, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { LogoMark } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
@@ -10,10 +10,10 @@ import { useWallet } from "./WalletProvider";
 import { short } from "@/lib/types";
 
 const APP_LINKS = [
-  { href: "/app/vaults", label: "Vaults", icon: Layers },
-  { href: "/app/simulator", label: "Simulator", icon: Terminal },
-  { href: "/app/notes", label: "Notes", icon: FileSpreadsheet },
-  { href: "/app/activity", label: "Activity", icon: Activity },
+  { href: "/app/vaults", label: "Overview", icon: LayoutDashboard },
+  { href: "/app/simulator", label: "Pay API", icon: CreditCard },
+  { href: "/app/notes", label: "Funding Notes", icon: FileText },
+  { href: "/app/activity", label: "Transactions", icon: ListOrdered },
 ];
 
 export function AppNav() {
@@ -25,24 +25,26 @@ export function AppNav() {
     setOpen(false);
   }, [path]);
 
+  function openTour() {
+    window.dispatchEvent(new CustomEvent("accrua:open-tour"));
+  }
+
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--hair)] bg-white/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-[var(--hair)] bg-[var(--surface)]/95 backdrop-blur-md">
       <div className="wrap flex h-16 items-center justify-between gap-4">
-        {/* Left: Brand linking back to marketing landing */}
         <div className="flex items-center gap-3">
           <Link href="/" className="group flex items-center gap-2.5" title="Back to Accrua overview">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0f1110] transition-transform duration-200 group-hover:scale-105">
-              <LogoMark size={18} />
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0f1110] transition-transform duration-200 group-hover:scale-105">
+              <LogoMark size={16} />
             </span>
-            <span className="text-[16px] font-bold tracking-tight text-[var(--ink)]">Accrua</span>
+            <span className="text-[15.5px] font-bold tracking-tight text-[var(--ink)]">Accrua</span>
           </Link>
-          <span className="mono hidden rounded-md bg-[#eaede7] px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#116b45] sm:inline-flex">
-            App
+          <span className="mono hidden items-center gap-1.5 rounded-full border border-[var(--hair)] bg-[var(--surface-soft)] px-2.5 py-0.5 text-[10.5px] font-medium text-[var(--grey)] lg:inline-flex">
+            <span className="live-dot" /> Testnet Live
           </span>
         </div>
 
-        {/* Center: Dedicated App Navigation Tabs */}
-        <nav aria-label="App navigation" className="hidden items-center gap-1 rounded-full bg-[#f4f5f2] p-1 md:flex">
+        <nav aria-label="Workspace navigation" className="hidden items-center gap-1 rounded-full bg-[var(--surface-soft)] p-1 md:flex">
           {APP_LINKS.map((l) => {
             const active = path.startsWith(l.href);
             const Icon = l.icon;
@@ -51,7 +53,7 @@ export function AppNav() {
                 key={l.href}
                 href={l.href}
                 className={
-                  "relative flex h-9 items-center gap-1.5 rounded-full px-4 text-[13.5px] font-semibold transition-colors " +
+                  "relative flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors " +
                   (active ? "text-white" : "text-[var(--grey)] hover:text-[var(--ink)]")
                 }
               >
@@ -62,59 +64,59 @@ export function AppNav() {
                     className="absolute inset-0 rounded-full bg-[#0f1110]"
                   />
                 )}
-                <Icon size={14} className="relative z-10 shrink-0" />
-                <span className="relative z-10">{l.label}</span>
+                <Icon size={13.5} className="relative z-10 shrink-0" />
+                <span className="relative z-10 whitespace-nowrap">{l.label}</span>
               </Link>
             );
           })}
         </nav>
 
-        {/* Right: Network status + Freighter Connect */}
-        <div className="flex items-center gap-2.5">
-          <Link
-            href="/app/activity"
-            className="hidden items-center gap-2 rounded-full border border-[var(--hair)] bg-[#f9faf7] px-3 py-1.5 text-[12px] font-medium text-[var(--ink)] transition-colors hover:border-[#0d0e0d] lg:inline-flex"
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={openTour}
+            className="hidden h-9 items-center gap-1.5 rounded-full border border-[var(--hair)] bg-[var(--surface)] px-3 text-[12.5px] font-medium text-[var(--grey)] transition-colors hover:border-[var(--ink)] hover:text-[var(--ink)] sm:inline-flex"
+            title="Replay 3-step guide"
           >
-            <span className="live-dot" />
-            <span className="mono">Stellar Testnet</span>
-          </Link>
+            <Compass size={13.5} /> Tour
+          </button>
 
           <ThemeToggle variant="app" />
+
           <button
             type="button"
             onClick={wallet.address ? wallet.disconnect : wallet.connect}
             disabled={wallet.connecting}
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0f1110] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#1e2421] disabled:opacity-60"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0f1110] px-3.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#1e2421] disabled:opacity-60"
             title={wallet.address ? "Click to disconnect Freighter" : "Connect Freighter wallet"}
           >
-            <Wallet size={14} className="text-[#d5f518]" />
+            <Wallet size={13.5} className="text-[#d5f518]" />
             <span className={wallet.address ? "mono" : ""}>
-              {wallet.address ? short(wallet.address, 4, 4) : wallet.connecting ? "Connecting..." : "Connect wallet"}
+              {wallet.address ? short(wallet.address, 4, 4) : wallet.connecting ? "Connecting..." : "Connect Wallet"}
             </span>
           </button>
 
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--hair)] bg-white text-[var(--ink)] md:hidden"
-            aria-label={open ? "Close app menu" : "Open app menu"}
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--hair)] bg-[var(--surface)] text-[var(--ink)] md:hidden"
+            aria-label={open ? "Close menu" : "Open menu"}
             aria-expanded={open}
           >
-            {open ? <X size={18} /> : <Menu size={18} />}
+            {open ? <X size={17} /> : <Menu size={17} />}
           </button>
         </div>
       </div>
 
-      {/* Mobile App Drawer */}
       <AnimatePresence>
         {open && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            className="overflow-hidden border-t border-[var(--hair)] bg-white md:hidden"
+            className="overflow-hidden border-t border-[var(--hair)] bg-[var(--surface)] md:hidden"
           >
-            <div className="wrap space-y-1.5 py-3">
+            <div className="wrap space-y-1 py-3">
               {APP_LINKS.map((l) => {
                 const active = path.startsWith(l.href);
                 const Icon = l.icon;
@@ -123,23 +125,30 @@ export function AppNav() {
                     key={l.href}
                     href={l.href}
                     className={
-                      "flex items-center justify-between rounded-2xl px-4 py-3 text-[14.5px] font-semibold " +
-                      (active ? "bg-[#0f1110] text-white" : "text-[var(--grey)] hover:bg-[#f4f5f2]")
+                      "flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-[14px] font-medium " +
+                      (active ? "bg-[#0f1110] text-white" : "text-[var(--grey)] hover:bg-[var(--surface-soft)]")
                     }
                   >
-                    <span className="flex items-center gap-2.5">
-                      <Icon size={16} />
-                      {l.label}
-                    </span>
+                    <Icon size={15} />
+                    {l.label}
                   </Link>
                 );
               })}
-              <Link
-                href="/"
-                className="flex items-center gap-2 rounded-2xl px-4 py-2.5 text-[13px] font-medium text-[var(--muted)]"
-              >
-                <ArrowLeft size={14} /> Back to Landing Page
-              </Link>
+              <div className="flex items-center justify-between pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    openTour();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium text-[var(--grey)]"
+                >
+                  <Compass size={14} /> Replay Tour
+                </button>
+                <Link href="/" className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium text-[var(--muted)]">
+                  <ArrowLeft size={14} /> Landing Page
+                </Link>
+              </div>
             </div>
           </motion.div>
         )}

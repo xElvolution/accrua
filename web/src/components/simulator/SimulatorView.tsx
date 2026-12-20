@@ -216,9 +216,9 @@ export function SimulatorView() {
     <div className="pb-24">
       <PageHead
         eyebrow="x402 Revenue Terminal"
-        title="One paid call,"
-        accent="split on chain."
-        sub="Fire a live HTTP 402 request to the Accrua market brief endpoint. Inspect the challenge payload, watch 1 USDC settle on Stellar Testnet, and verify the Soroban vault split."
+        title="Pay API"
+        
+        sub="Send a live $1.00 USDC payment to the metered Market Brief API and watch Stellar settle the 80/20 split in real time."
       />
 
       <div className="wrap mt-12 grid gap-6 lg:grid-cols-12">
@@ -243,7 +243,7 @@ export function SimulatorView() {
                       transition={{ type: "spring", stiffness: 400, damping: 32 }}
                     />
                   )}
-                  <span className="relative z-10">Test payer {p}</span>
+                  <span className="relative z-10">Testnet Account {p}</span>
                 </button>
               ))}
             </div>
@@ -252,7 +252,7 @@ export function SimulatorView() {
               <button onClick={run} disabled={busy} className="btn-lime btn-lime-on-dark disabled:opacity-70">
                 <span className="inline-flex items-center gap-2">
                   {busy ? <Loader2 size={15} className="animate-spin" /> : <Play size={14} />}
-                  {busy ? "Settling on Stellar..." : "Send paid call"}
+                  {busy ? "Settling on Stellar..." : "Send $1.00 API Payment"}
                 </span>
               </button>
               <button onClick={run} disabled={busy} className="btn-round" aria-label="Send paid call">

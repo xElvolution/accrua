@@ -161,9 +161,9 @@ export function NotesView() {
     <div className="pb-24">
       <PageHead
         eyebrow="Capital Markets Desk"
-        title="Issue & fund"
-        accent="revenue notes."
-        sub="Connect Freighter on Stellar Testnet to structure a fixed-cap revenue note as a seller, purchase pro-rata shares as a backer, or claim accrued USDC."
+        title="Funding Notes"
+        
+        sub="Raise upfront USDC against future API sales, fund active revenue notes, or claim accrued payouts directly on Stellar Testnet."
       />
 
       <div className="wrap mt-12 grid gap-6 lg:grid-cols-12">

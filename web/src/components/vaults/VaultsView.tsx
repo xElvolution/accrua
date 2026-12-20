@@ -1,285 +1,245 @@
 "use client";
+import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, ChevronDown, ExternalLink, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, ChevronDown, ExternalLink, Loader2, Send, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { PageHead } from "../PageHead";
 import { StatusPill } from "../StatusPill";
 import { useOverview } from "../useOverview";
-import { accountUrl, contractUrl, short, usdc, type NoteView } from "@/lib/types";
+import { accountUrl, contractUrl, short, txUrl, usdc } from "@/lib/types";
 
-function fmtDate(ts: number) {
-  if (!ts) return "Not set";
-  return new Date(ts * 1000).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-function RevenueChart({ notes }: { notes: NoteView[] }) {
-  const [hovered, setHovered] = useState<number | null>(null);
-  if (!notes.length) return null;
-
-  const maxVal = Math.max(
-    1,
-    ...notes.map((n) => Math.max(Number(n.repayCap) / 1e7, Number(n.revenueTotal) / 1e7, Number(n.raiseTarget) / 1e7)),
-  );
-
-  return (
-    <div className="soft-card p-6 md:p-7">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <span className="eyebrow">Note Telemetry</span>
-          <h3 className="mt-2 text-[20px] font-bold tracking-tight">Cap vs. Repaid &amp; Routed Revenue</h3>
-        </div>
-        <div className="flex items-center gap-4 text-[12px] text-[var(--grey)]">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-[#0f1110]" /> Repay Cap
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-[#10b981]" /> Repaid
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-[#d5f518] border border-[#0d0e0d]/20" /> Routed Rev
-          </span>
-        </div>
-      </div>
-
-      <div className="relative mt-6">
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          {notes.map((n, i) => {
-            const cap = Number(n.repayCap) / 1e7;
-            const repaid = Number(n.repaid) / 1e7;
-            const rev = Number(n.revenueTotal) / 1e7;
-            const capH = Math.max(6, Math.round((cap / maxVal) * 120));
-            const repH = Math.max(4, Math.round((repaid / maxVal) * 120));
-            const revH = Math.max(4, Math.round((rev / maxVal) * 120));
-            const isHov = hovered === i;
-
-            return (
-              <div
-                key={n.id}
-                onMouseEnter={() => setHovered(i)}
-                onMouseLeave={() => setHovered(null)}
-                className={
-                  "relative rounded-2xl border p-4 transition-all duration-200 " +
-                  (isHov ? "border-[#0d0e0d] bg-[#f9faf7] shadow-md" : "border-[var(--hair)] bg-white")
-                }
-              >
-                <div className="flex items-center justify-between">
-                  <span className="mono text-[11.5px] font-semibold text-[var(--ink)]">Note #{n.id}</span>
-                  <span className="mono text-[10.5px] text-[var(--muted)]">{(n.takeRateBps / 100).toFixed(0)}%</span>
-                </div>
-
-                <div className="mt-4 flex h-[126px] items-end justify-center gap-2.5">
-                  <div
-                    className="w-6 rounded-t-md bg-[#0f1110] transition-all duration-300"
-                    style={{ height: capH }}
-                    title={"Repay Cap: $" + cap.toFixed(2)}
-                  />
-                  <div
-                    className="w-6 rounded-t-md bg-[#10b981] transition-all duration-300"
-                    style={{ height: repH }}
-                    title={"Repaid: $" + repaid.toFixed(2)}
-                  />
-                  <div
-                    className="w-6 rounded-t-md bg-[#d5f518] border border-[#0d0e0d]/15 transition-all duration-300"
-                    style={{ height: revH }}
-                    title={"Routed Revenue: $" + rev.toFixed(2)}
-                  />
-                </div>
-
-                <div className="mt-3 flex items-center justify-between border-t border-[var(--hair)] pt-2.5">
-                  <span className="mono text-[10.5px] text-[var(--grey)]">{n.status}</span>
-                  <span className="mono text-[11px] font-semibold text-[#116b45]">
-                    {Math.round(n.progressBps / 100)}%
-                  </span>
-                </div>
-
-                <AnimatePresence>
-                  {isHov && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 6 }}
-                      className="pointer-events-none absolute -top-2 left-1/2 z-20 w-[190px] -translate-x-1/2 -translate-y-full rounded-xl bg-[#0f1110] p-3 text-[11px] text-white shadow-xl"
-                    >
-                      <p className="mono font-semibold text-[#d5f518]">Note #{n.id} Breakdown</p>
-                      <div className="mono mt-1.5 space-y-1 text-[#c7d1cb]">
-                        <div className="flex justify-between"><span>Cap</span><span>{"$" + usdc(n.repayCap)}</span></div>
-                        <div className="flex justify-between"><span>Repaid</span><span>{"$" + usdc(n.repaid)}</span></div>
-                        <div className="flex justify-between"><span>Revenue</span><span>{"$" + usdc(n.revenueTotal)}</span></div>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
+function fmtTime(iso: string) {
+  const d = new Date(iso);
+  return d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 export function VaultsView() {
-  const { data, error } = useOverview(12000);
-  const [expanded, setExpanded] = useState<number | null>(4);
+  const { data, error, refresh } = useOverview(12000);
+  const [expandedNote, setExpandedNote] = useState<number | null>(null);
+  const [verifyOpen, setVerifyOpen] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [payNotice, setPayNotice] = useState<{ kind: "ok" | "err"; text: string; tx?: string } | null>(null);
 
   const vault = data?.vaults[0];
   const notes = vault?.notes ? [...vault.notes].sort((a, b) => b.id - a.id) : [];
+  const recentPayments = (data?.activity ?? [])
+    .filter((a) => a.toBackers !== null || a.amount !== null)
+    .slice(0, 6);
+
+  async function sendLivePayment() {
+    if (paying) return;
+    setPaying(true);
+    setPayNotice(null);
+    try {
+      const r = await fetch("/api/simulate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ payer: "1" }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error ?? "Payment failed");
+      const tx = j.settlement?.transaction as string | undefined;
+      const toB = j.route?.toBackers ? "$" + usdc(j.route.toBackers) : "$0.20";
+      const toS = j.route?.toSeller ? "$" + usdc(j.route.toSeller) : "$0.80";
+      setPayNotice({
+        kind: "ok",
+        text: "Settled $1.00 USDC on Stellar Testnet (" + toS + " seller, " + toB + " backers).",
+        tx,
+      });
+      await refresh();
+    } catch (e) {
+      setPayNotice({
+        kind: "err",
+        text: e instanceof Error ? e.message : "Could not complete payment",
+      });
+    } finally {
+      setPaying(false);
+    }
+  }
 
   return (
-    <div className="pb-24">
+    <div className="pb-20">
       <PageHead
-        eyebrow="Soroban Revenue Vaults"
-        title="Live vaults,"
-        accent="audited on chain."
-        sub="Inspect live Stellar Testnet vault balances, active revenue notes, repayment progress, payer concentration, and self-paid flags directly from Soroban RPC."
+        title="Overview"
+        sub="Live revenue account on Stellar Testnet · Automatic 80/20 split active"
         right={
-          vault && (
-            <a
-              href={contractUrl(vault.id)}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border border-[var(--hair)] bg-white px-4 py-2.5 text-[13px] font-semibold text-[var(--ink)] shadow-sm transition-colors hover:border-[#0d0e0d]"
+          <>
+            <Link
+              href="/app/notes"
+              className="inline-flex h-10 items-center justify-center rounded-full border border-[var(--hair)] bg-[var(--surface)] px-4 text-[13.5px] font-semibold text-[var(--ink)] transition-colors hover:border-[var(--ink)]"
             >
-              <span className="live-dot" />
-              <span className="mono">{short(vault.id, 6, 6)}</span>
-              <ExternalLink size={13} />
-            </a>
-          )
+              Fund Note
+            </Link>
+            <button
+              type="button"
+              onClick={sendLivePayment}
+              disabled={paying}
+              className="btn-lime h-10 px-5 text-[13.5px] disabled:opacity-70"
+            >
+              <span className="inline-flex items-center gap-2">
+                {paying ? <Loader2 size={14} className="animate-spin" /> : <Send size={13.5} />}
+                {paying ? "Settling $1.00..." : "Send $1.00 API Payment"}
+              </span>
+            </button>
+          </>
         }
       />
 
-      <div className="wrap mt-12 space-y-8">
+      <div className="wrap mt-7 space-y-6">
         {error && (
-          <div className="rounded-2xl border border-[#fecaca] bg-[#fef2f2] px-5 py-4 text-[14px] text-[#991b1b]">
-            RPC error: {error}
+          <div className="rounded-2xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-[13.5px] text-[#991b1b]">
+            Connection notice: {error}
           </div>
         )}
 
-        {/* Top Dark Institutional KPI Strip */}
-        <div className="grid-dark island p-6 text-white md:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
-            <div>
-              <span className="eyebrow on-dark">Primary Seller Vault</span>
-              <p className="mt-2 text-[22px] font-bold tracking-tight md:text-[26px]">
-                Accrua Market Brief API Vault
-              </p>
-            </div>
-            {vault && (
-              <div className="flex flex-wrap items-center gap-3 text-[12px]">
+        <AnimatePresence>
+          {payNotice && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              className={
+                "flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 text-[13.5px] font-medium " +
+                (payNotice.kind === "ok"
+                  ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#065f46]"
+                  : "border-[#fecaca] bg-[#fef2f2] text-[#991b1b]")
+              }
+            >
+              <span className="inline-flex items-center gap-2">
+                <CheckCircle2 size={16} />
+                {payNotice.text}
+              </span>
+              {payNotice.tx && (
                 <a
-                  href={accountUrl(vault.seller)}
+                  href={txUrl(payNotice.tx)}
                   target="_blank"
                   rel="noreferrer"
-                  className="mono inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[#c7d1cb] hover:border-[#d5f518]/50 hover:text-[#d5f518]"
+                  className="mono inline-flex items-center gap-1 text-[12px] font-semibold underline underline-offset-4"
                 >
-                  Seller {short(vault.seller, 6, 4)} <ArrowUpRight size={12} />
+                  View on Stellar Expert ({short(payNotice.tx, 6, 4)}) <ArrowUpRight size={12} />
                 </a>
-                <span className="mono rounded-full bg-[#d5f518]/15 px-3.5 py-1.5 font-semibold text-[#d5f518]">
-                  Ledger #{data?.ledger?.toLocaleString() ?? "..."}
-                </span>
-              </div>
-            )}
-          </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-          <div className="mt-6 grid grid-cols-2 gap-5 lg:grid-cols-4">
-            {[
-              { label: "Lifetime Revenue", value: vault ? "$" + usdc(vault.stats.lifetimeRevenue) : "...", unit: "USDC" },
-              { label: "Paid Calls Split", value: vault ? String(vault.stats.lifetimePayments) : "...", unit: "syncs" },
-              { label: "Routed To Backers", value: vault ? "$" + usdc(vault.stats.lifetimeToBackers) : "...", unit: "USDC" },
-              { label: "Routed To Seller", value: vault ? "$" + usdc(vault.stats.lifetimeToSeller) : "...", unit: "USDC" },
-            ].map((m) => (
-              <div key={m.label} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                <p className="mono text-[10.5px] uppercase tracking-[0.14em] text-[#8b9890]">{m.label}</p>
-                <div className="mt-2 flex items-baseline gap-1.5">
-                  <span className="tnum text-[26px] font-bold tracking-tight text-white md:text-[30px]">{m.value}</span>
-                  <span className="mono text-[11px] text-[#d5f518]">{m.unit}</span>
-                </div>
-              </div>
-            ))}
-          </div>
+        {/* 4 Plain-English KPI Cards Above The Fold */}
+        <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+          {[
+            {
+              label: "Total Revenue",
+              value: vault ? "$" + usdc(vault.stats.lifetimeRevenue) : "...",
+              sub: "All customer payments received",
+            },
+            {
+              label: "Kept by Seller",
+              value: vault ? "$" + usdc(vault.stats.lifetimeToSeller) : "...",
+              sub: "80% operating cashflow",
+            },
+            {
+              label: "Paid to Backers",
+              value: vault ? "$" + usdc(vault.stats.lifetimeToBackers) : "...",
+              sub: "20% automatic repayments",
+              highlight: true,
+            },
+            {
+              label: "Total Sales",
+              value: vault ? String(vault.stats.lifetimePayments) : "...",
+              sub: "Verified live settlements",
+            },
+          ].map((k) => (
+            <div
+              key={k.label}
+              className="rounded-2xl border border-[var(--hair)] bg-[var(--surface)] p-5 shadow-[0_2px_12px_rgba(10,18,14,0.03)]"
+            >
+              <p className="text-[12.5px] font-medium text-[var(--grey)]">{k.label}</p>
+              <p
+                className={
+                  "tnum mt-2 text-[26px] font-bold tracking-tight md:text-[30px] " +
+                  (k.highlight ? "text-[var(--emerald-text)]" : "text-[var(--ink)]")
+                }
+              >
+                {k.value}
+              </p>
+              <p className="mt-1 text-[12px] text-[var(--muted)]">{k.sub}</p>
+            </div>
+          ))}
         </div>
 
-        {/* Interactive Chart */}
-        {notes.length > 0 && <RevenueChart notes={vault!.notes} />}
+        {/* Clean 2-Column Workspace Body */}
+        <div className="grid gap-6 lg:grid-cols-12">
+          {/* Left: Funding Notes */}
+          <div className="space-y-4 lg:col-span-7">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[16px] font-bold tracking-tight text-[var(--ink)]">
+                Funding Notes ({notes.length})
+              </h2>
+              <Link href="/app/notes" className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--emerald-text)] hover:underline">
+                Manage notes <ArrowUpRight size={13} />
+              </Link>
+            </div>
 
-        {/* Expandable Note Cards */}
-        <div>
-          <div className="flex items-center justify-between">
-            <h2 className="text-[24px] font-bold tracking-tight">Revenue Notes ({notes.length})</h2>
-            <span className="mono text-[12px] text-[var(--muted)]">Click any note to inspect underwriting metrics</span>
-          </div>
-
-          <div className="mt-5 space-y-4">
             {!data && (
-              <div className="soft-card p-8 text-[14px] text-[var(--grey)]">
-                Loading live vaults from Stellar Testnet RPC...
+              <div className="rounded-2xl border border-[var(--hair)] bg-[var(--surface)] p-6 text-[14px] text-[var(--grey)]">
+                Loading live funding notes from Stellar Testnet...
               </div>
             )}
 
             {notes.map((n) => {
-              const isOpen = expanded === n.id;
               const pct = Math.min(100, Math.round(n.progressBps / 100));
-              const selfPaidNum = Number(n.selfPaidRevenue) / 1e7;
-              const topSharePct = (n.topPayerShareBps / 100).toFixed(1);
+              const takePct = Math.round(n.takeRateBps / 100);
+              const isOpen = expandedNote === n.id;
+              const selfPaid = Number(n.selfPaidRevenue) / 1e7;
 
               return (
                 <div
                   key={n.id}
-                  className="overflow-hidden rounded-[24px] border border-[var(--hair)] bg-white shadow-[0_10px_30px_rgba(10,18,14,0.04)]"
+                  className="overflow-hidden rounded-2xl border border-[var(--hair)] bg-[var(--surface)] shadow-[0_2px_12px_rgba(10,18,14,0.03)]"
                 >
-                  <button
-                    type="button"
-                    onClick={() => setExpanded(isOpen ? null : n.id)}
-                    className="grid w-full grid-cols-1 items-center gap-4 px-6 py-5 text-left transition-colors hover:bg-[#f9faf7] md:grid-cols-12"
-                  >
-                    <div className="flex items-center gap-3 md:col-span-3">
-                      <span className="mono flex h-9 w-9 items-center justify-center rounded-xl bg-[#0f1110] text-[13px] font-bold text-[#d5f518]">
-                        #{n.id}
-                      </span>
-                      <div>
-                        <p className="text-[16px] font-bold text-[var(--ink)]">Note #{n.id}</p>
+                  <div className="p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-[15.5px] font-bold text-[var(--ink)]">Note #{n.id}</span>
                         <StatusPill status={n.status} />
                       </div>
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href="/app/notes"
+                          className="rounded-full border border-[var(--hair)] bg-[var(--surface-soft)] px-3 py-1 text-[12px] font-semibold text-[var(--ink)] transition-colors hover:border-[var(--ink)]"
+                        >
+                          {n.status === "Funding" ? "Fund Note" : "Claim Payout"}
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => setExpandedNote(isOpen ? null : n.id)}
+                          className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--grey)] hover:bg-[var(--surface-soft)]"
+                          aria-label="Toggle note details"
+                        >
+                          <ChevronDown size={15} className={"transition-transform " + (isOpen ? "rotate-180" : "")} />
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-3 md:col-span-6">
-                      <div>
-                        <p className="mono text-[10px] uppercase text-[var(--muted)]">Raise / Cap</p>
-                        <p className="tnum mt-0.5 text-[14px] font-semibold">
-                          {"$" + usdc(n.raiseTarget, 0)} / {"$" + usdc(n.repayCap, 0)}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="mono text-[10px] uppercase text-[var(--muted)]">Repaid</p>
-                        <p className="tnum mt-0.5 text-[14px] font-semibold text-[#116b45]">{"$" + usdc(n.repaid)}</p>
-                      </div>
-                      <div>
-                        <p className="mono text-[10px] uppercase text-[var(--muted)]">Take Rate</p>
-                        <p className="tnum mt-0.5 text-[14px] font-semibold">{(n.takeRateBps / 100).toFixed(0)}%</p>
-                      </div>
-                    </div>
+                    <p className="mt-2 text-[13.5px] text-[var(--grey)]">
+                      Raised <strong className="text-[var(--ink)]">{"$" + usdc(n.raiseTarget, 0)}</strong> &middot; Repaying{" "}
+                      <strong className="text-[var(--ink)]">{"$" + usdc(n.repayCap, 0)} cap</strong> &middot; {takePct}% of each sale goes to backers
+                    </p>
 
-                    <div className="flex items-center justify-between gap-4 md:col-span-3 md:justify-end">
-                      <div className="w-28">
-                        <div className="flex justify-between text-[11px]">
-                          <span className="mono text-[var(--muted)]">Progress</span>
-                          <span className="mono font-semibold">{pct}%</span>
-                        </div>
-                        <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-[#eaede7]">
-                          <div className="h-full rounded-full bg-[#07382b]" style={{ width: pct + "%" }} />
-                        </div>
+                    <div className="mt-4">
+                      <div className="flex items-center justify-between text-[12.5px]">
+                        <span className="tnum font-semibold text-[var(--ink)]">
+                          {"$" + usdc(n.repaid)} <span className="font-normal text-[var(--muted)]">of {"$" + usdc(n.repayCap)} repaid</span>
+                        </span>
+                        <span className="mono font-semibold text-[var(--emerald-text)]">{pct}%</span>
                       </div>
-                      <ChevronDown
-                        size={18}
-                        className={"shrink-0 text-[var(--grey)] transition-transform duration-200 " + (isOpen ? "rotate-180" : "")}
-                      />
+                      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--chip)]">
+                        <div
+                          className="h-full rounded-full bg-[#10b981] transition-all duration-500"
+                          style={{ width: Math.max(pct, n.repaid !== "0" ? 3 : 0) + "%" }}
+                        />
+                      </div>
                     </div>
-                  </button>
+                  </div>
 
                   <AnimatePresence initial={false}>
                     {isOpen && (
@@ -287,42 +247,25 @@ export function VaultsView() {
                         initial={{ height: 0, opacity: 0 }}
                         animate={{ height: "auto", opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.25 }}
-                        className="overflow-hidden border-t border-[var(--hair)] bg-[#f9faf7]"
+                        className="overflow-hidden border-t border-[var(--hair)] bg-[var(--surface-soft)]"
                       >
-                        <div className="grid gap-4 p-6 sm:grid-cols-2 lg:grid-cols-4">
-                          <div className="rounded-2xl border border-[var(--hair)] bg-white p-4">
-                            <p className="mono text-[10px] uppercase text-[var(--muted)]">Revenue Routed</p>
-                            <p className="tnum mt-1 text-[20px] font-bold">{"$" + usdc(n.revenueTotal)}</p>
-                            <p className="mt-1 text-[12px] text-[var(--grey)]">{n.paymentCount} paid calls</p>
+                        <div className="grid grid-cols-3 gap-3 p-4 text-[12.5px]">
+                          <div>
+                            <p className="text-[var(--muted)]">Total Sales</p>
+                            <p className="tnum mt-0.5 font-semibold text-[var(--ink)]">{n.paymentCount} calls ({"$" + usdc(n.revenueTotal)})</p>
                           </div>
-                          <div className="rounded-2xl border border-[var(--hair)] bg-white p-4">
-                            <p className="mono text-[10px] uppercase text-[var(--muted)]">Payer Diversity</p>
-                            <p className="tnum mt-1 text-[20px] font-bold">{n.distinctPayers} distinct</p>
-                            <p className="mt-1 text-[12px] text-[var(--grey)]">Top payer: {topSharePct}%</p>
+                          <div>
+                            <p className="text-[var(--muted)]">Unique Payers</p>
+                            <p className="tnum mt-0.5 font-semibold text-[var(--ink)]">{n.distinctPayers} distinct</p>
                           </div>
-                          <div className="rounded-2xl border border-[var(--hair)] bg-white p-4">
-                            <p className="mono text-[10px] uppercase text-[var(--muted)]">Self-Paid Audit</p>
-                            <p className="tnum mt-1 flex items-center gap-1.5 text-[20px] font-bold">
-                              {selfPaidNum > 0 ? (
-                                <>
-                                  <ShieldAlert size={18} className="text-[#d97706]" /> {"$" + usdc(n.selfPaidRevenue)}
-                                </>
+                          <div>
+                            <p className="text-[var(--muted)]">Self-Paid Check</p>
+                            <p className="mt-0.5 inline-flex items-center gap-1 font-semibold text-[var(--ink)]">
+                              {selfPaid > 0 ? (
+                                <><ShieldAlert size={13} className="text-[#d97706]" /> {"$" + usdc(n.selfPaidRevenue)}</>
                               ) : (
-                                <>
-                                  <ShieldCheck size={18} className="text-[#10b981]" /> $0.00
-                                </>
+                                <><ShieldCheck size={13} className="text-[#10b981]" /> Clean ($0)</>
                               )}
-                            </p>
-                            <p className="mt-1 text-[12px] text-[var(--grey)]">
-                              {selfPaidNum > 0 ? "Seller self-payment flagged" : "100% external demand"}
-                            </p>
-                          </div>
-                          <div className="rounded-2xl border border-[var(--hair)] bg-white p-4">
-                            <p className="mono text-[10px] uppercase text-[var(--muted)]">Timeline</p>
-                            <p className="mt-1 text-[13px] font-semibold">Opened: {fmtDate(n.openedAt)}</p>
-                            <p className="mt-1 text-[12px] text-[var(--grey)]">
-                              {n.termEndsAt ? "Term ends: " + fmtDate(n.termEndsAt) : "Backers: " + n.backerCount}
                             </p>
                           </div>
                         </div>
@@ -332,6 +275,98 @@ export function VaultsView() {
                 </div>
               );
             })}
+          </div>
+
+          {/* Right: Recent Payments + Collapsible On-Chain Verification */}
+          <div className="space-y-5 lg:col-span-5">
+            <div className="rounded-2xl border border-[var(--hair)] bg-[var(--surface)] p-5 shadow-[0_2px_12px_rgba(10,18,14,0.03)]">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[16px] font-bold tracking-tight text-[var(--ink)]">Recent Payments</h2>
+                <Link href="/app/activity" className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--emerald-text)] hover:underline">
+                  View all <ArrowUpRight size={13} />
+                </Link>
+              </div>
+
+              <div className="mt-3 divide-y divide-[var(--hair)]">
+                {recentPayments.map((a, i) => (
+                  <div key={a.txHash + i} className="flex items-center justify-between gap-3 py-3 text-[13px]">
+                    <div className="min-w-0">
+                      <p className="font-semibold capitalize text-[var(--ink)]">
+                        {a.amount ? "$" + usdc(a.amount) + " " : ""}{a.kind.replaceAll("_", " ")}
+                      </p>
+                      <p className="mt-0.5 text-[12px] text-[var(--muted)]">
+                        {a.toBackers !== null
+                          ? "+$" + usdc(a.toSeller) + " seller · +$" + usdc(a.toBackers) + " backers"
+                          : fmtTime(a.at)}
+                      </p>
+                    </div>
+                    <a
+                      href={txUrl(a.txHash)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mono inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--surface-soft)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--emerald-text)] hover:underline"
+                    >
+                      {short(a.txHash, 5, 4)} <ArrowUpRight size={11} />
+                    </a>
+                  </div>
+                ))}
+                {!data && <p className="py-4 text-[13.5px] text-[var(--grey)]">Loading live payments...</p>}
+                {data && recentPayments.length === 0 && (
+                  <p className="py-4 text-[13.5px] text-[var(--grey)]">Click &ldquo;Send $1.00 API Payment&rdquo; above to record a live settlement.</p>
+                )}
+              </div>
+            </div>
+
+            {/* Collapsible On-Chain Verification Drawer (tucked cleanly out of layman's way) */}
+            <div className="overflow-hidden rounded-2xl border border-[var(--hair)] bg-[var(--surface)]">
+              <button
+                type="button"
+                onClick={() => setVerifyOpen((v) => !v)}
+                className="flex w-full items-center justify-between px-5 py-4 text-left"
+              >
+                <span className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-[var(--ink)]">
+                  <ShieldCheck size={16} className="text-[#10b981]" />
+                  On-Chain Verification (Stellar Testnet)
+                </span>
+                <ChevronDown size={16} className={"text-[var(--grey)] transition-transform " + (verifyOpen ? "rotate-180" : "")} />
+              </button>
+
+              <AnimatePresence initial={false}>
+                {verifyOpen && vault && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    className="overflow-hidden border-t border-[var(--hair)] bg-[var(--surface-soft)]"
+                  >
+                    <div className="space-y-2.5 p-5 text-[12.5px]">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[var(--muted)]">Factory Contract</span>
+                        <a href={contractUrl(data!.factory.id)} target="_blank" rel="noreferrer" className="mono inline-flex items-center gap-1 font-semibold text-[var(--emerald-text)]">
+                          {short(data!.factory.id, 6, 5)} <ExternalLink size={11} />
+                        </a>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[var(--muted)]">Revenue Vault</span>
+                        <a href={contractUrl(vault.id)} target="_blank" rel="noreferrer" className="mono inline-flex items-center gap-1 font-semibold text-[var(--emerald-text)]">
+                          {short(vault.id, 6, 5)} <ExternalLink size={11} />
+                        </a>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[var(--muted)]">Seller Account</span>
+                        <a href={accountUrl(vault.seller)} target="_blank" rel="noreferrer" className="mono inline-flex items-center gap-1 font-semibold text-[var(--emerald-text)]">
+                          {short(vault.seller, 6, 5)} <ExternalLink size={11} />
+                        </a>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[var(--muted)]">Current Ledger</span>
+                        <span className="mono font-semibold text-[var(--ink)]">#{data!.ledger.toLocaleString()}</span>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </div>
       </div>

@@ -1,32 +1,24 @@
 export function PageHead({
-  eyebrow,
   title,
-  accent,
   sub,
   right,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   accent?: string;
   sub: string;
   right?: React.ReactNode;
 }) {
   return (
-    <section className="pt-10 md:pt-14">
-      <div className="wrap">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-3xl">
-            <span className="eyebrow">{eyebrow}</span>
-            <h1 className="h-display mt-4 text-[38px] sm:text-[48px] md:text-[58px]">
-              {title}{" "}
-              {accent && <span className="mark">{accent}</span>}
-            </h1>
-            <p className="mt-4 max-w-2xl text-[15.5px] leading-relaxed text-[var(--grey)] md:text-[16.5px]">
-              {sub}
-            </p>
-          </div>
-          {right && <div className="shrink-0">{right}</div>}
+    <section className="border-b border-[var(--hair)] bg-[var(--surface)] py-6 md:py-7">
+      <div className="wrap flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-[24px] font-bold tracking-[-0.025em] text-[var(--ink)] md:text-[26px]">
+            {title}
+          </h1>
+          <p className="mt-1 text-[14px] text-[var(--grey)]">{sub}</p>
         </div>
+        {right && <div className="flex flex-wrap items-center gap-2.5 shrink-0">{right}</div>}
       </div>
     </section>
   );

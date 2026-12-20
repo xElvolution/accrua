@@ -1,26 +1,53 @@
 "use client";
-import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Layers, Terminal, Wallet, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, Check, Coins, Sparkles, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { LogoMark } from "./Logo";
+import { useWallet } from "./WalletProvider";
+
+type Role = "builder" | "backer";
+type AccessMode = "testnet" | "freighter";
 
 export function AppOnboarding() {
+  const wallet = useWallet();
   const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [role, setRole] = useState<Role>("builder");
+  const [accessMode, setAccessMode] = useState<AccessMode>("testnet");
 
   useEffect(() => {
     try {
-      if (!localStorage.getItem("accrua_app_onboarded")) {
-        setOpen(true);
-      }
+      const done = localStorage.getItem("accrua_onboarding_v2");
+      if (!done) setOpen(true);
     } catch {
       // ignore storage errors
     }
+
+    const onOpen = () => {
+      setStep(0);
+      setOpen(true);
+    };
+    window.addEventListener("accrua:open-tour", onOpen);
+    return () => window.removeEventListener("accrua:open-tour", onOpen);
   }, []);
 
-  function dismiss() {
+  async function finish() {
     try {
-      localStorage.setItem("accrua_app_onboarded", "1");
+      localStorage.setItem("accrua_onboarding_v2", "1");
+      localStorage.setItem("accrua_role", role);
+      localStorage.setItem("accrua_access_mode", accessMode);
+    } catch {
+      // ignore
+    }
+    if (accessMode === "freighter" && !wallet.address) {
+      await wallet.connect();
+    }
+    setOpen(false);
+  }
+
+  function skip() {
+    try {
+      localStorage.setItem("accrua_onboarding_v2", "1");
     } catch {
       // ignore
     }
@@ -34,96 +61,281 @@ export function AppOnboarding() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
-          aria-label="Welcome to Accrua App"
+          aria-label="Accrua onboarding"
         >
           <motion.div
-            initial={{ opacity: 0, y: 16, scale: 0.97 }}
+            initial={{ opacity: 0, y: 18, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.97 }}
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="relative w-full max-w-lg overflow-hidden rounded-[28px] border border-[var(--hair)] bg-white p-6 shadow-2xl md:p-8"
+            exit={{ opacity: 0, y: 12, scale: 0.98 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="relative w-full max-w-[540px] overflow-hidden rounded-[28px] border border-[var(--hair)] bg-[var(--surface)] shadow-[0_32px_90px_rgba(0,0,0,0.28)]"
           >
-            <button
-              type="button"
-              onClick={dismiss}
-              aria-label="Close welcome dialog"
-              className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full bg-[#f4f5f2] text-[var(--grey)] transition-colors hover:bg-[#0f1110] hover:text-white"
-            >
-              <X size={16} />
-            </button>
-
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0f1110]">
-                <LogoMark size={20} />
-              </span>
-              <div>
-                <span className="mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#116b45]">
-                  Stellar Testnet Workspace
+            {/* Top Bar: Brand + Progress + Skip */}
+            <div className="flex items-center justify-between border-b border-[var(--hair)] px-6 py-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0f1110]">
+                  <LogoMark size={14} />
                 </span>
-                <h2 className="text-[20px] font-bold tracking-tight text-[var(--ink)]">
-                  Welcome to Accrua
-                </h2>
+                <span className="text-[14px] font-bold tracking-tight text-[var(--ink)]">Accrua</span>
               </div>
-            </div>
 
-            <p className="mt-4 text-[14.5px] leading-relaxed text-[var(--grey)]">
-              Everything here runs live against Soroban smart contracts on Stellar Testnet. Choose how you want to explore:
-            </p>
+              <div className="flex items-center gap-2" aria-label={"Step " + (step + 1) + " of 3"}>
+                {[0, 1, 2].map((i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setStep(i as 0 | 1 | 2)}
+                    aria-label={"Go to step " + (i + 1)}
+                    className={
+                      "h-1.5 rounded-full transition-all duration-300 " +
+                      (step === i ? "w-7 bg-[#0f1110] dark:bg-[#d5f518]" : "w-2 bg-[var(--chip)]")
+                    }
+                  />
+                ))}
+              </div>
 
-            <div className="mt-5 space-y-2.5">
-              {[
-                {
-                  icon: Layers,
-                  title: "01. Inspect Live Vaults",
-                  desc: "Audit real-time repayment progress, payer concentration, and self-paid flags.",
-                },
-                {
-                  icon: Terminal,
-                  title: "02. Run a Live x402 Paid Call",
-                  desc: "Fire a 1.00 USDC request in the Simulator and watch Soroban split 20% / 80%.",
-                },
-                {
-                  icon: Wallet,
-                  title: "03. Connect Freighter (Optional)",
-                  desc: "Sign directly on Testnet to open notes, buy shares, or claim accrued USDC.",
-                },
-              ].map((step) => {
-                const Icon = step.icon;
-                return (
-                  <div
-                    key={step.title}
-                    className="flex items-start gap-3.5 rounded-2xl border border-[var(--hair)] bg-[#f9faf7] p-3.5"
-                  >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0f1110] text-[#d5f518]">
-                      <Icon size={16} />
-                    </span>
-                    <div>
-                      <p className="text-[14px] font-semibold text-[var(--ink)]">{step.title}</p>
-                      <p className="mt-0.5 text-[12.5px] text-[var(--grey)]">{step.desc}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-              <Link
-                href="/app/simulator"
-                onClick={dismiss}
-                className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#116b45] hover:underline"
-              >
-                Jump to x402 Simulator <ArrowUpRight size={14} />
-              </Link>
               <button
                 type="button"
-                onClick={dismiss}
-                className="btn-lime h-[42px] px-5 text-[13.5px]"
+                onClick={skip}
+                className="text-[12.5px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
               >
-                <span>Enter Dashboard</span>
+                Skip
               </button>
+            </div>
+
+            {/* Slide Body */}
+            <div className="min-h-[375px] px-6 py-7 sm:px-8">
+              <AnimatePresence mode="wait">
+                {step === 0 && (
+                  <motion.div
+                    key="step-0"
+                    initial={{ opacity: 0, x: 18 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -18 }}
+                    transition={{ duration: 0.24 }}
+                  >
+                    <span className="mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--emerald-text)]">
+                      Step 1 of 3
+                    </span>
+                    <h2 className="mt-2 text-[26px] font-bold leading-[1.12] tracking-[-0.03em] text-[var(--ink)] sm:text-[30px]">
+                      Get paid upfront for your product&apos;s future sales.
+                    </h2>
+                    <p className="mt-3 text-[14.5px] leading-relaxed text-[var(--grey)]">
+                      Instead of waiting months for usage revenue to trickle in, builders raise upfront working capital from backers without giving up equity.
+                    </p>
+
+                    {/* Clean Visual Example */}
+                    <div className="mt-6 rounded-2xl border border-[var(--hair)] bg-[var(--surface-soft)] p-5">
+                      <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+                        <div className="w-full rounded-xl border border-[var(--hair)] bg-[var(--surface)] p-4 text-center sm:w-[44%]">
+                          <p className="mono text-[10.5px] uppercase text-[var(--muted)]">Your Product</p>
+                          <p className="tnum mt-1 text-[22px] font-bold text-[var(--ink)]">$1.00</p>
+                          <p className="mt-0.5 text-[12px] text-[var(--grey)]">earned per API call</p>
+                        </div>
+
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0f1110] text-[#d5f518]">
+                          <ArrowRight size={16} />
+                        </div>
+
+                        <div className="w-full rounded-xl border border-[#10b981]/30 bg-[#0f1110] p-4 text-center text-white sm:w-[44%]">
+                          <p className="mono text-[10.5px] uppercase text-[#a6b4ac]">Upfront Capital</p>
+                          <p className="tnum mt-1 text-[22px] font-bold text-[#d5f518]">$200.00</p>
+                          <p className="mt-0.5 text-[12px] text-[#b8ebd0]">received today in USDC</p>
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+
+                {step === 1 && (
+                  <motion.div
+                    key="step-1"
+                    initial={{ opacity: 0, x: 18 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -18 }}
+                    transition={{ duration: 0.24 }}
+                  >
+                    <span className="mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--emerald-text)]">
+                      Step 2 of 3
+                    </span>
+                    <h2 className="mt-2 text-[26px] font-bold leading-[1.12] tracking-[-0.03em] text-[var(--ink)] sm:text-[30px]">
+                      Every sale splits automatically.
+                    </h2>
+                    <p className="mt-3 text-[14.5px] leading-relaxed text-[var(--grey)]">
+                      No invoices and no manual repayments. Every time a customer pays for your API, funds split instantly until backers reach their fixed cap, then 100% goes back to you.
+                    </p>
+
+                    {/* Clean Visual Split Bar */}
+                    <div className="mt-6 rounded-2xl border border-[var(--hair)] bg-[var(--surface-soft)] p-5">
+                      <div className="flex items-center justify-between text-[13px]">
+                        <span className="font-semibold text-[var(--ink)]">Customer Payment</span>
+                        <span className="mono font-bold text-[var(--ink)]">$1.00 USDC</span>
+                      </div>
+
+                      <div className="mt-3 flex h-4 w-full overflow-hidden rounded-full bg-[var(--chip)]">
+                        <div className="h-full w-[80%] bg-[#10b981]" />
+                        <div className="h-full w-[20%] bg-[#0f1110]" />
+                      </div>
+
+                      <div className="mt-4 grid grid-cols-2 gap-3">
+                        <div className="rounded-xl border border-[var(--hair)] bg-[var(--surface)] p-3.5">
+                          <div className="flex items-center gap-2">
+                            <span className="h-2.5 w-2.5 rounded-full bg-[#10b981]" />
+                            <span className="text-[12px] font-medium text-[var(--grey)]">Kept by You (80%)</span>
+                          </div>
+                          <p className="tnum mt-1.5 text-[20px] font-bold text-[var(--ink)]">$0.80</p>
+                        </div>
+                        <div className="rounded-xl border border-[var(--hair)] bg-[var(--surface)] p-3.5">
+                          <div className="flex items-center gap-2">
+                            <span className="h-2.5 w-2.5 rounded-full bg-[#0f1110]" />
+                            <span className="text-[12px] font-medium text-[var(--grey)]">Paid to Backers (20%)</span>
+                          </div>
+                          <p className="tnum mt-1.5 text-[20px] font-bold text-[var(--ink)]">$0.20</p>
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+
+                {step === 2 && (
+                  <motion.div
+                    key="step-2"
+                    initial={{ opacity: 0, x: 18 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -18 }}
+                    transition={{ duration: 0.24 }}
+                  >
+                    <span className="mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--emerald-text)]">
+                      Step 3 of 3
+                    </span>
+                    <h2 className="mt-2 text-[26px] font-bold leading-[1.12] tracking-[-0.03em] text-[var(--ink)] sm:text-[30px]">
+                      Choose your workspace role.
+                    </h2>
+                    <p className="mt-2 text-[14px] text-[var(--grey)]">
+                      Everything runs live on Stellar Testnet. Switch roles or connect a wallet anytime.
+                    </p>
+
+                    <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
+                      {[
+                        {
+                          id: "builder" as const,
+                          icon: Building2,
+                          title: "I'm a Builder",
+                          desc: "Connect your API, create a revenue vault, and get funded upfront.",
+                        },
+                        {
+                          id: "backer" as const,
+                          icon: Coins,
+                          title: "I'm a Backer",
+                          desc: "Browse active revenue notes, fund builders, and claim automatic payouts.",
+                        },
+                      ].map((r) => {
+                        const Icon = r.icon;
+                        const selected = role === r.id;
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => setRole(r.id)}
+                            className={
+                              "flex flex-col items-start rounded-2xl border p-4 text-left transition-all " +
+                              (selected
+                                ? "border-[#0f1110] bg-[var(--surface-soft)] ring-1 ring-[#0f1110]"
+                                : "border-[var(--hair)] bg-[var(--surface)] hover:border-[var(--muted)]")
+                            }
+                          >
+                            <div className="flex w-full items-center justify-between">
+                              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0f1110] text-[#d5f518]">
+                                <Icon size={15} />
+                              </span>
+                              {selected && (
+                                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#10b981] text-white">
+                                  <Check size={12} />
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-3 text-[14.5px] font-bold text-[var(--ink)]">{r.title}</p>
+                            <p className="mt-1 text-[12.5px] leading-snug text-[var(--grey)]">{r.desc}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Account Connection Choice */}
+                    <div className="mt-4 rounded-2xl border border-[var(--hair)] bg-[var(--surface-soft)] p-3">
+                      <p className="mono px-1 text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]">
+                        Stellar Testnet Account
+                      </p>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        <button
+                          type="button"
+                          onClick={() => setAccessMode("testnet")}
+                          className={
+                            "flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-[12.5px] font-semibold transition-colors " +
+                            (accessMode === "testnet"
+                              ? "border-[#10b981] bg-[var(--surface)] text-[var(--ink)]"
+                              : "border-transparent text-[var(--grey)] hover:text-[var(--ink)]")
+                          }
+                        >
+                          <Sparkles size={14} className="shrink-0 text-[#10b981]" />
+                          <span>Continue with Testnet Account</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAccessMode("freighter")}
+                          className={
+                            "flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-[12.5px] font-semibold transition-colors " +
+                            (accessMode === "freighter"
+                              ? "border-[#10b981] bg-[var(--surface)] text-[var(--ink)]"
+                              : "border-transparent text-[var(--grey)] hover:text-[var(--ink)]")
+                          }
+                        >
+                          <Wallet size={14} className="shrink-0 text-[#10b981]" />
+                          <span>Connect Freighter Wallet</span>
+                        </button>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Footer Controls */}
+            <div className="flex items-center justify-between border-t border-[var(--hair)] bg-[var(--surface-soft)] px-6 py-4">
+              {step > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setStep((s) => (s - 1) as 0 | 1 | 2)}
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[13.5px] font-semibold text-[var(--grey)] transition-colors hover:text-[var(--ink)]"
+                >
+                  <ArrowLeft size={15} /> Back
+                </button>
+              ) : (
+                <span className="mono text-[11.5px] text-[var(--muted)]">1 / 3</span>
+              )}
+
+              {step < 2 ? (
+                <button
+                  type="button"
+                  onClick={() => setStep((s) => (s + 1) as 0 | 1 | 2)}
+                  className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0f1110] px-5 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#1e2622]"
+                >
+                  Next <ArrowRight size={15} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={finish}
+                  className="btn-lime h-10 px-6 text-[13.5px]"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    Enter Dashboard <ArrowRight size={15} />
+                  </span>
+                </button>
+              )}
             </div>
           </motion.div>
         </motion.div>

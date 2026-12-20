@@ -81,7 +81,7 @@ export function ScrollSplitFlow() {
   const ActiveIcon = active.icon;
 
   return (
-    <section id="how-it-works" ref={containerRef} className="py-20 md:py-28">
+    <section id="split-flow" ref={containerRef} className="py-20 md:py-28">
       <div className="wrap">
         <motion.div
           initial={{ opacity: 0, y: 24 }}

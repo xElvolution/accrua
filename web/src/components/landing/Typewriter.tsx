@@ -1,33 +1,44 @@
 "use client";
 import { useEffect, useState } from "react";
 
-export function Typewriter({ words, className = "" }: { words: string[]; className?: string }) {
-  const [i, setI] = useState(0);
-  const [text, setText] = useState(words[0]);
+export function Typewriter({
+  words,
+  className = "",
+  caretClassName = "",
+  holdMs = 1900,
+}: {
+  words: string[];
+  className?: string;
+  caretClassName?: string;
+  holdMs?: number;
+}) {
+  const [wordIndex, setWordIndex] = useState(0);
+  const [text, setText] = useState(words[0] ?? "");
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    const word = words[i % words.length];
-    let t: ReturnType<typeof setTimeout>;
-    if (!deleting && text === word) {
-      t = setTimeout(() => setDeleting(true), 1900);
+    const current = words[wordIndex] ?? "";
+    let timer: ReturnType<typeof setTimeout>;
+
+    if (!deleting && text === current) {
+      timer = setTimeout(() => setDeleting(true), holdMs);
     } else if (deleting && text === "") {
       setDeleting(false);
-      setI((v) => v + 1);
-      return;
+      setWordIndex((i) => (i + 1) % words.length);
     } else {
-      t = setTimeout(
-        () => setText(deleting ? word.slice(0, text.length - 1) : word.slice(0, text.length + 1)),
-        deleting ? 45 : 80,
-      );
+      const next = deleting
+        ? current.slice(0, Math.max(0, text.length - 1))
+        : current.slice(0, text.length + 1);
+      timer = setTimeout(() => setText(next), deleting ? 45 : 75);
     }
-    return () => clearTimeout(t);
-  }, [text, deleting, i, words]);
+
+    return () => clearTimeout(timer);
+  }, [text, deleting, wordIndex, words, holdMs]);
 
   return (
-    <span className={className}>
-      {text}
-      <span className="caret" aria-hidden />
+    <span className="inline-flex items-baseline whitespace-nowrap">
+      <span className={className}>{text || "\u00A0"}</span>
+      <span className={"caret " + caretClassName} aria-hidden />
     </span>
   );
 }

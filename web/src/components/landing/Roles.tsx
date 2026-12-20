@@ -1,87 +1,137 @@
 "use client";
-import { AnimatePresence, motion, useMotionValue, useSpring } from "motion/react";
-import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
+import { motion, useMotionValue, useSpring, AnimatePresence } from "motion/react";
+import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 
-const ROWS = [
+const MECHANISMS = [
   {
-    n: "01", t: "API sellers", s: "Raise without debt collectors",
-    d: "Sell a slice of future paid calls today. Repayment only happens when customers pay, so a slow month never triggers a fixed bill.",
-    chips: ["No collateral", "No fixed schedule", "Keeps the API"], href: "/notes",
-    preview: ["Advance on fill", "2,000 USDC", "Take rate 20%", "Cap 1.20x"],
+    n: "01",
+    title: "Revenue Securitization",
+    sub: "Upfront USDC capital",
+    desc: "API sellers open a fixed-cap revenue note with a custom raise target, repayment multiple, and take rate. Zero equity dilution.",
+    chips: ["1.20x Cap", "20% Take Rate", "Non-Dilutive"],
+    href: "/notes",
+    preview: { tag: "NOTE TERMS", headline: "$500 -> $600 Cap", metric: "20% revenue slice", accent: "Instant advance on fill" },
   },
   {
-    n: "02", t: "Backers", s: "Yield from real usage",
-    d: "Buy shares of a note and get repaid from every paid call, pro rata, until the cap. Shares can be transferred to another backer.",
-    chips: ["Pro rata", "Transferable shares", "Claim any time"], href: "/notes",
-    preview: ["Share of note", "60%", "Claimable", "live balance"],
+    n: "02",
+    title: "HTTP 402 Gateway",
+    sub: "Machine-native monetization",
+    desc: "Clients and AI agents hit your endpoint, receive a standard HTTP 402 challenge, and pay in USDC with zero invoicing friction.",
+    chips: ["x402 Standard", "AI Agent Ready", "5s Finality"],
+    href: "/simulator",
+    preview: { tag: "HTTP 402", headline: "GET /market-brief", metric: "1.00 USDC exact", accent: "Facilitator settled" },
   },
   {
-    n: "03", t: "Agents and payers", s: "Pay per request with x402",
-    d: "Nothing changes for the caller. The endpoint answers 402, the agent pays USDC on Stellar, and the response comes back unlocked.",
-    chips: ["HTTP 402", "USDC", "Sponsored fees"], href: "/simulator",
-    preview: ["Price per call", "1 USDC", "Network", "stellar:testnet"],
+    n: "03",
+    title: "Automatic Vault Split",
+    sub: "Deterministic Soroban sync",
+    desc: "Incoming USDC lands directly in the seller's Soroban vault. Every sync splits the take rate to backers and routes the rest to the seller.",
+    chips: ["Soroban Smart Contract", "Atomic Split", "Zero Custody"],
+    href: "/vaults",
+    preview: { tag: "WATERFALL", headline: "0.20 / 0.80 USDC", metric: "Permissionless sync()", accent: "On-chain accounting" },
   },
   {
-    n: "04", t: "Underwriters", s: "Check the revenue before backing",
-    d: "Each note publishes payer count, payer concentration, direct revenue and self paid revenue, so wash payments are visible.",
-    chips: ["Payer count", "Concentration", "Self paid flag"], href: "/vaults",
-    preview: ["Distinct payers", "on chain", "Top payer share", "on chain"],
+    n: "04",
+    title: "Pro-Rata Backer Claims",
+    sub: "Transferable note shares",
+    desc: "Backers receive proportional shares of the revenue stream, can transfer positions on-chain, and claim accrued USDC at any ledger.",
+    chips: ["Pro-Rata Yield", "Transferable Shares", "Instant Claim"],
+    href: "/notes",
+    preview: { tag: "BACKER POOL", headline: "100% Pro-Rata", metric: "Claim anytime", accent: "No lockup after accrual" },
+  },
+  {
+    n: "05",
+    title: "Delinquency Guardrails",
+    sub: "Protocol-enforced protection",
+    desc: "If a note passes its term unpaid, anyone can flag delinquency to step up the backer share by +30% while keeping 20% for seller operations.",
+    chips: ["+30% Step-Up", "20% Seller Floor", "Wash-Trade Metrics"],
+    href: "/activity",
+    preview: { tag: "RISK ENGINE", headline: "+30% Step-Up Rule", metric: "20% seller floor", accent: "Self-paid tracking" },
   },
 ];
 
 export function Roles() {
-  const [hover, setHover] = useState<number | null>(null);
-  const mx = useMotionValue(0);
-  const my = useMotionValue(0);
-  const sx = useSpring(mx, { stiffness: 220, damping: 26 });
-  const sy = useSpring(my, { stiffness: 220, damping: 26 });
+  const [active, setActive] = useState<number | null>(null);
+  const mx = useMotionValue(-400);
+  const my = useMotionValue(-400);
+  const sx = useSpring(mx, { stiffness: 220, damping: 24 });
+  const sy = useSpring(my, { stiffness: 220, damping: 24 });
 
   return (
     <section
-      className="relative py-24 md:py-36"
+      className="relative py-20 md:py-28"
       onMouseMove={(e) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        mx.set(e.clientX - r.left);
-        my.set(e.clientY - r.top);
+        const rect = e.currentTarget.getBoundingClientRect();
+        mx.set(e.clientX - rect.left + 26);
+        my.set(e.clientY - rect.top - 58);
       }}
-      onMouseLeave={() => setHover(null)}
+      onMouseLeave={() => setActive(null)}
     >
       <div className="wrap">
-        <div className="grid gap-6 md:grid-cols-2 md:items-end">
-          <div>
-            <span className="eyebrow">Who it is for</span>
-            <h2 className="h-display mt-5 text-[40px] md:text-[58px]">One vault.<br />Four sides of the same payment.</h2>
-          </div>
-          <p className="max-w-md text-[16px] text-[var(--grey)] md:justify-self-end">
-            Accrua sits between a paid API and its future revenue. Each side sees the same on chain record.
-          </p>
+        <div className="max-w-3xl">
+          <span className="eyebrow">Protocol Architecture</span>
+          <h2 className="h-display mt-4 text-[38px] sm:text-[50px] md:text-[60px]">
+            One vault. Five guarantees.
+            <br />
+            <span className="text-[var(--grey)]">From API call to payout.</span>
+          </h2>
         </div>
 
-        <div className="mt-14 border-t border-[var(--hair)]">
-          {ROWS.map((r, i) => {
-            const dim = hover !== null && hover !== i;
+        <div className="mt-14 divide-y divide-[var(--hair)] border-y border-[var(--hair)]">
+          {MECHANISMS.map((m, idx) => {
+            const dimmed = active !== null && active !== idx;
+            const isHovered = active === idx;
             return (
               <Link
-                key={r.n}
-                href={r.href}
-                onMouseEnter={() => setHover(i)}
-                className="group grid grid-cols-[28px_1fr_44px] items-center gap-4 border-b border-[var(--hair)] py-7 transition-opacity duration-200 md:grid-cols-[40px_1.1fr_1.3fr_56px] md:gap-8 md:py-9"
-                style={{ opacity: dim ? 0.35 : 1 }}
+                key={m.n}
+                href={m.href}
+                onMouseEnter={() => setActive(idx)}
+                className={
+                  "group grid grid-cols-1 items-center gap-5 py-8 transition-opacity duration-200 md:grid-cols-12 md:gap-6 md:py-10 " +
+                  (dimmed ? "opacity-30" : "opacity-100")
+                }
               >
-                <span className="mono text-[12px] text-[var(--muted)]">{r.n}</span>
-                <div>
-                  <p className="text-[30px] font-medium leading-none tracking-tight md:text-[44px]">{r.t}</p>
-                  <p className="mt-2 text-[13px] text-[var(--muted)]">{r.s}</p>
+                <div className="flex items-baseline gap-4 md:col-span-5">
+                  <span className="mono text-[12px] font-medium text-[var(--muted)]">{m.n}</span>
+                  <div>
+                    <h3 className="text-[24px] font-bold tracking-[-0.03em] text-[var(--ink)] md:text-[32px]">
+                      {m.title}
+                    </h3>
+                    <p className="mt-1 text-[13.5px] text-[var(--muted)]">{m.sub}</p>
+                  </div>
                 </div>
-                <div className="col-start-2 md:col-start-3">
-                  <p className="text-[15px] leading-relaxed text-[var(--grey)]">{r.d}</p>
-                  <div className="mt-3 flex flex-wrap gap-1.5">{r.chips.map((c) => <span key={c} className="chip">{c}</span>)}</div>
+
+                <div className="md:col-span-5">
+                  <p className="text-[14.5px] leading-relaxed text-[var(--grey)]">{m.desc}</p>
+                  <div className="mt-3.5 flex flex-wrap gap-2">
+                    {m.chips.map((c) => (
+                      <span
+                        key={c}
+                        className={
+                          "chip transition-colors duration-200 " +
+                          (isHovered ? "bg-[#e6fa7a] text-[#14432a]" : "")
+                        }
+                      >
+                        {c}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-                <span className="col-start-3 row-start-1 flex h-11 w-11 items-center justify-center rounded-full border border-[#cfcad6] transition-colors group-hover:border-[#121014] group-hover:bg-[#121014] group-hover:text-white md:col-start-4 md:h-12 md:w-12">
-                  <ArrowUpRight size={18} />
-                </span>
+
+                <div className="flex justify-end md:col-span-2">
+                  <span
+                    className={
+                      "flex h-12 w-12 items-center justify-center rounded-full border transition-all duration-250 " +
+                      (isHovered
+                        ? "rotate-45 border-[#0d0e0d] bg-[#0d0e0d] text-[#d5f518]"
+                        : "border-[#cfd4cc] bg-transparent text-[#0d0e0d]")
+                    }
+                  >
+                    <ArrowUpRight size={19} />
+                  </span>
+                </div>
               </Link>
             );
           })}
@@ -89,27 +139,29 @@ export function Roles() {
       </div>
 
       <AnimatePresence>
-        {hover !== null && (
+        {active !== null && (
           <motion.div
-            className="pointer-events-none absolute left-0 top-0 z-20 hidden md:block"
-            style={{ x: sx, y: sy }}
-            initial={{ opacity: 0, scale: 0.9 }}
+            key="cursor-preview"
+            initial={{ opacity: 0, scale: 0.88 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
+            exit={{ opacity: 0, scale: 0.88 }}
             transition={{ duration: 0.18 }}
+            style={{ x: sx, y: sy }}
+            className="pointer-events-none absolute left-0 top-0 z-30 hidden w-[236px] rounded-[22px] border border-white/15 bg-[#0f1110]/95 p-4 text-white shadow-[0_24px_60px_rgba(0,0,0,0.34)] backdrop-blur-md lg:block"
           >
-            <div className="relative -translate-x-1/2 -translate-y-[120%]">
-              <div className="w-[230px] rounded-2xl bg-[#141218] p-4 text-white shadow-2xl">
-                <p className="mono text-[10px] uppercase tracking-[0.16em] text-[#a79fba]">{ROWS[hover].t}</p>
-                <div className="mt-3 grid grid-cols-2 gap-2 text-[12px]">
-                  {ROWS[hover].preview.map((p, k) => (
-                    <div key={k} className={k % 2 ? "text-right font-semibold text-[var(--accent)]" : "text-[#cfc8dc]"}>{p}</div>
-                  ))}
-                </div>
-                <div className="mt-3 h-1.5 rounded-full bg-white/10"><div className="h-full w-2/5 rounded-full bg-[var(--accent)]" /></div>
-              </div>
-              <span className="absolute -bottom-9 left-1/2 -translate-x-1/2 rounded-full bg-[var(--accent)] px-3 py-1 text-[12px] font-semibold text-[#121014]">View</span>
+            <div className="flex items-center justify-between">
+              <span className="mono rounded-md bg-[#d5f518] px-2 py-0.5 text-[10px] font-bold text-[#0d0e0d]">
+                {MECHANISMS[active].preview.tag}
+              </span>
+              <span className="mono text-[10px] text-[#8b9890]">View -&gt;</span>
             </div>
+            <p className="mt-3 text-[16px] font-bold tracking-tight text-white">
+              {MECHANISMS[active].preview.headline}
+            </p>
+            <p className="mono mt-1 text-[12px] text-[#d5f518]">{MECHANISMS[active].preview.metric}</p>
+            <p className="mt-2 border-t border-white/10 pt-2 text-[11.5px] text-[#9aa49e]">
+              {MECHANISMS[active].preview.accent}
+            </p>
           </motion.div>
         )}
       </AnimatePresence>

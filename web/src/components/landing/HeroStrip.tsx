@@ -1,133 +1,225 @@
 "use client";
-import { motion, useScroll, useTransform } from "motion/react";
-import { useRef } from "react";
+import { motion } from "motion/react";
+import { ArrowUpRight, CheckCircle2, Lock, ShieldCheck, Sparkles, Terminal, Zap } from "lucide-react";
+import { useState } from "react";
 import { useOverview } from "../useOverview";
 import { short, usdc } from "@/lib/types";
 
-function Card({ children, h, tint, tilt }: { children: React.ReactNode; h: number; tint: string; tilt: number }) {
+function TiltCard({
+  children,
+  offsetClass,
+  dark = false,
+}: {
+  children: React.ReactNode;
+  offsetClass: string;
+  dark?: boolean;
+}) {
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, scale: 1 });
+
   return (
-    <div
-      className="relative shrink-0 overflow-hidden rounded-[22px] border border-white/70 shadow-[0_24px_50px_rgba(40,22,70,0.12)]"
-      style={{ width: 196, height: h, background: tint, transform: "rotate(" + tilt + "deg)", marginTop: (300 - h) / 2 }}
+    <motion.div
+      onMouseMove={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const px = (e.clientX - rect.left) / rect.width - 0.5;
+        const py = (e.clientY - rect.top) / rect.height - 0.5;
+        setTilt({ rx: -py * 12, ry: px * 12, scale: 1.03 });
+      }}
+      onMouseLeave={() => setTilt({ rx: 0, ry: 0, scale: 1 })}
+      animate={{ rotateX: tilt.rx, rotateY: tilt.ry, scale: tilt.scale }}
+      transition={{ type: "spring", stiffness: 260, damping: 22 }}
+      style={{ transformStyle: "preserve-3d", perspective: 900 }}
+      className={
+        "group relative w-[290px] shrink-0 overflow-hidden rounded-[26px] border p-5 transition-shadow duration-300 sm:w-[320px] " +
+        offsetClass +
+        " " +
+        (dark
+          ? "border-white/10 bg-[#111312] text-white shadow-[0_24px_60px_rgba(0,0,0,0.22)]"
+          : "border-[#0d0e0d]/10 bg-white text-[#0d0e0d] shadow-[0_22px_55px_rgba(10,18,14,0.08)]")
+      }
     >
-      {children}
-    </div>
+      <div className="transition-transform duration-300 group-hover:scale-[1.015]">{children}</div>
+    </motion.div>
   );
 }
 
 export function HeroStrip() {
-  const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
-  const x = useTransform(scrollYProgress, [0, 1], [40, -60]);
-  const { data } = useOverview(20000);
+  const { data } = useOverview(15000);
   const vault = data?.vaults[0];
-  const active = vault?.activeNote ? vault.notes.find((n) => n.id === vault.activeNote) : null;
-  const feature = active ?? vault?.notes[0];
+  const activeNote = vault?.activeNote
+    ? vault.notes.find((n) => n.id === vault.activeNote) ?? vault.notes[vault.notes.length - 1]
+    : vault?.notes[vault.notes.length - 1];
+
+  const noteId = activeNote?.id ?? 4;
+  const takePct = activeNote ? (activeNote.takeRateBps / 100).toFixed(0) : "20";
+  const sellerPct = activeNote ? (100 - activeNote.takeRateBps / 100).toFixed(0) : "80";
+  const repaidStr = activeNote ? usdc(activeNote.repaid) : "42.60";
+  const capStr = activeNote ? usdc(activeNote.repayCap) : "600.00";
+  const progress = activeNote ? Math.min(100, Math.round(activeNote.progressBps / 100)) : 7;
+  const lifetimeRev = vault ? usdc(vault.stats.lifetimeRevenue) : "5,902.00";
+  const vaultId = vault?.id ?? "CB4V...7K9M";
 
   const cards = [
-    <Card key="a" h={250} tint="#1a1622" tilt={-2}>
-      <div className="p-4 text-white">
-        <p className="mono text-[10px] uppercase tracking-[0.16em] text-[#a79fba]">Paid API</p>
-        <p className="mt-3 text-[26px] font-semibold leading-none">HTTP 402</p>
-        <p className="mt-2 text-[12px] text-[#bdb6c9]">Payment required: 1 USDC</p>
-        <div className="mt-5 space-y-2">
-          <div className="h-2 w-4/5 rounded bg-white/10" />
-          <div className="h-2 w-3/5 rounded bg-white/10" />
-          <div className="mt-4 inline-flex rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-semibold text-[#121014]">Pay and unlock</div>
+    <TiltCard key="note-live" offsetClass="mt-4" dark>
+      <div className="flex items-center justify-between">
+        <span className="mono inline-flex items-center gap-1.5 rounded-full bg-[#d5f518]/15 px-2.5 py-1 text-[10.5px] font-medium text-[#d5f518]">
+          <span className="live-dot" /> NOTE #{noteId} LIVE
+        </span>
+        <span className="mono text-[11px] text-[#8b9890]">1.20x Cap</span>
+      </div>
+      <p className="mt-4 text-[12px] text-[#9aa49e]">Repaid to backers</p>
+      <div className="mt-1 flex items-baseline gap-2">
+        <span className="tnum text-[32px] font-bold tracking-tight text-white">{"$" + repaidStr}</span>
+        <span className="mono text-[12px] text-[#7e8a83]">{"/ $" + capStr}</span>
+      </div>
+      <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-white/10">
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-[#10b981] to-[#d5f518]"
+          style={{ width: Math.max(12, progress) + "%" }}
+        />
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-white/[0.04] p-3">
+        <div>
+          <p className="mono text-[10px] uppercase text-[#7e8a83]">Backer share</p>
+          <p className="tnum mt-0.5 text-[15px] font-semibold text-[#d5f518]">{takePct}%</p>
+        </div>
+        <div>
+          <p className="mono text-[10px] uppercase text-[#7e8a83]">Seller keeps</p>
+          <p className="tnum mt-0.5 text-[15px] font-semibold text-white">{sellerPct}%</p>
         </div>
       </div>
-    </Card>,
-    <Card key="b" h={290} tint="#ffffff" tilt={1.5}>
-      <div className="p-4">
-        <p className="mono text-[10px] uppercase tracking-[0.16em] text-[#8a8496]">Revenue note</p>
-        <p className="mt-2 text-[20px] font-semibold">Note #{feature?.id ?? 4}</p>
-        <p className="text-[12px] text-[#6b6575]">{feature?.status ?? "Repaying"}</p>
-        <div className="mt-4 rounded-2xl bg-[#f1edf8] p-3">
-          <p className="text-[11px] text-[#6b6575]">Repaid</p>
-          <p className="text-[22px] font-semibold">{feature ? usdc(feature.repaid) : "0.00"} <span className="text-[12px] font-normal text-[#6b6575]">USDC</span></p>
-          <div className="progress mt-2 !h-2"><span style={{ width: Math.max(3, (feature?.progressBps ?? 0) / 100) + "%" }} /></div>
-          <p className="mt-1 text-[11px] text-[#6b6575]">of {feature ? usdc(feature.repayCap) : "0"} cap</p>
+    </TiltCard>,
+
+    <TiltCard key="http-402" offsetClass="mt-0">
+      <div className="flex items-center justify-between">
+        <span className="mono inline-flex items-center gap-1.5 rounded-lg bg-[#0f1110] px-2.5 py-1 text-[10.5px] font-semibold text-[#d5f518]">
+          <Terminal size={12} /> HTTP 402
+        </span>
+        <span className="mono text-[11px] font-medium text-[#116b45]">200 SETTLED</span>
+      </div>
+      <div className="mono mt-4 space-y-1.5 rounded-2xl bg-[#f4f5f2] p-3.5 text-[11px] text-[#222523]">
+        <div className="flex justify-between">
+          <span className="text-[#6e746f]">endpoint</span>
+          <span className="font-semibold">/api/x402/market-brief</span>
         </div>
-        <div className="mt-3 flex gap-1.5">
-          <span className="chip">cap {feature ? (feature.capBps / 10000).toFixed(2) : "1.20"}x</span>
-          <span className="chip">take {feature ? feature.takeRateBps / 100 : 20}%</span>
+        <div className="flex justify-between">
+          <span className="text-[#6e746f]">price</span>
+          <span className="font-semibold text-[#116b45]">1.00 USDC</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-[#6e746f]">network</span>
+          <span>stellar:testnet</span>
         </div>
       </div>
-    </Card>,
-    <Card key="c" h={230} tint="linear-gradient(160deg,#3a2159,#24123a)" tilt={-1}>
-      <div className="p-4 text-white">
-        <p className="mono text-[10px] uppercase tracking-[0.16em] text-[#c9b6f5]">Split at settlement</p>
-        <div className="mt-6 flex items-end gap-2">
-          <div className="w-1/3 rounded-t-lg bg-[var(--accent)]" style={{ height: 54 }} />
-          <div className="w-2/3 rounded-t-lg bg-white/25" style={{ height: 110 }} />
-        </div>
-        <div className="mt-2 flex justify-between text-[11px] text-[#d8d1e6]"><span>Backers</span><span>Seller</span></div>
+      <div className="mt-4 flex items-center justify-between border-t border-[#e2e5de] pt-3">
+        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#0d0e0d]">
+          <CheckCircle2 size={14} className="text-[#116b45]" /> Facilitator verified
+        </span>
+        <span className="mono text-[11px] text-[#6e746f]">~5.1s finality</span>
       </div>
-    </Card>,
-    <Card key="d" h={275} tint="#ffffff" tilt={2}>
-      <div className="p-4">
-        <p className="mono text-[10px] uppercase tracking-[0.16em] text-[#8a8496]">Vault</p>
-        <p className="mono mt-2 text-[13px]">{short(vault?.id ?? "CACR5LWSHDKEO23QNA3OBKYMLK6YD4F6SWUKVHSCG5VQSHAU7J4WO657", 6, 5)}</p>
-        <div className="mt-4 space-y-2.5">
-          {[
-            ["Revenue routed", vault ? usdc(vault.stats.lifetimeRevenue, 0) : "..."],
-            ["Paid calls", vault ? String(vault.stats.lifetimePayments) : "..."],
-            ["To backers", vault ? usdc(vault.stats.lifetimeToBackers, 0) : "..."],
-          ].map(([k, v]) => (
-            <div key={k} className="flex items-center justify-between rounded-xl bg-[#f5f2f9] px-3 py-2 text-[12px]">
-              <span className="text-[#6b6575]">{k}</span><span className="font-semibold">{v}</span>
-            </div>
-          ))}
-        </div>
+    </TiltCard>,
+
+    <TiltCard key="waterfall" offsetClass="mt-7" dark>
+      <div className="flex items-center justify-between">
+        <span className="mono text-[10.5px] uppercase tracking-[0.12em] text-[#9aa49e]">Atomic Vault Split</span>
+        <Zap size={14} className="text-[#d5f518]" />
       </div>
-    </Card>,
-    <Card key="e" h={240} tint="#efe9fa" tilt={-2}>
-      <div className="p-4">
-        <p className="mono text-[10px] uppercase tracking-[0.16em] text-[#6d4fd1]">Backers</p>
-        <div className="mt-4 flex -space-x-3">
-          {["#6d4fd1", "#c9b6f5", "#2b2140"].map((c) => (
-            <span key={c} className="h-11 w-11 rounded-full border-2 border-white" style={{ background: c }} />
-          ))}
+      <p className="mt-3 text-[19px] font-bold tracking-tight text-white">1.00 USDC Call Split</p>
+      <div className="mt-4 space-y-3">
+        <div>
+          <div className="flex justify-between text-[12px]">
+            <span className="text-[#b8ebd0]">Backer pool ({takePct}%)</span>
+            <span className="mono font-semibold text-[#d5f518]">+0.20 USDC</span>
+          </div>
+          <div className="mt-1.5 h-2.5 w-full rounded-full bg-white/10">
+            <div className="h-full w-[20%] rounded-full bg-[#d5f518]" />
+          </div>
         </div>
-        <p className="mt-4 text-[30px] font-semibold leading-none">pro rata</p>
-        <p className="mt-2 text-[12px] text-[#5d5963]">Each backer is repaid by share until the cap.</p>
-      </div>
-    </Card>,
-    <Card key="f" h={285} tint="#141218" tilt={1}>
-      <div className="p-4 text-white">
-        <p className="mono text-[10px] uppercase tracking-[0.16em] text-[#a79fba]">x402 settlement</p>
-        <div className="mt-4 space-y-2 mono text-[11px] text-[#cfc8dc]">
-          <p>scheme exact</p>
-          <p>stellar:testnet</p>
-          <p>asset USDC</p>
-          <p>payTo vault</p>
-        </div>
-        <div className="mt-5 rounded-xl border border-white/10 p-3">
-          <p className="text-[11px] text-[#a79fba]">Status</p>
-          <p className="mt-1 flex items-center gap-2 text-[14px]"><span className="live-dot" /> settled</p>
+        <div>
+          <div className="flex justify-between text-[12px]">
+            <span className="text-[#c7d1cb]">API Seller ({sellerPct}%)</span>
+            <span className="mono font-semibold text-white">+0.80 USDC</span>
+          </div>
+          <div className="mt-1.5 h-2.5 w-full rounded-full bg-white/10">
+            <div className="h-full w-[80%] rounded-full bg-[#10b981]" />
+          </div>
         </div>
       </div>
-    </Card>,
-    <Card key="g" h={235} tint="#ffffff" tilt={-1.5}>
-      <div className="p-4">
-        <p className="mono text-[10px] uppercase tracking-[0.16em] text-[#8a8496]">Advance</p>
-        <p className="mt-3 text-[34px] font-semibold leading-none">{feature ? usdc(feature.raiseTarget, 0) : "2,000"}</p>
-        <p className="text-[12px] text-[#6b6575]">USDC to the seller on fill</p>
-        <div className="mt-5 h-px bg-[#e6e2ec]" />
-        <p className="mt-3 text-[12px] text-[#6b6575]">Repayment comes only from future paid calls.</p>
+      <p className="mono mt-4 text-[11px] text-[#7e8a83]">Enforced in Soroban sync()</p>
+    </TiltCard>,
+
+    <TiltCard key="vault-proof" offsetClass="mt-1">
+      <div className="flex items-center justify-between">
+        <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#07382b] text-[#d5f518]">
+          <ShieldCheck size={18} />
+        </span>
+        <span className="mono rounded-full bg-[#e6fa7a] px-2.5 py-1 text-[10.5px] font-semibold text-[#14432a]">
+          ZERO CUSTODY
+        </span>
       </div>
-    </Card>,
+      <p className="mt-4 text-[18px] font-bold tracking-tight">Soroban Revenue Vault</p>
+      <p className="mt-1 text-[13px] leading-snug text-[#575c58]">
+        Immutable escrow and deterministic waterfall accounting on Stellar.
+      </p>
+      <div className="mt-4 flex items-center justify-between rounded-xl border border-[#e2e5de] bg-[#f9faf7] px-3 py-2.5">
+        <span className="mono text-[11.5px] text-[#575c58]">{short(vaultId, 6, 6)}</span>
+        <span className="mono text-[11px] font-semibold text-[#116b45]">{"$" + lifetimeRev}</span>
+      </div>
+    </TiltCard>,
+
+    <TiltCard key="backer-claim" offsetClass="mt-6" dark>
+      <div className="flex items-center justify-between">
+        <span className="mono text-[10.5px] uppercase tracking-[0.12em] text-[#9aa49e]">Backer Position</span>
+        <Sparkles size={14} className="text-[#d5f518]" />
+      </div>
+      <p className="mt-3 text-[13px] text-[#9aa49e]">Pro-rata share accrual</p>
+      <p className="tnum mt-1 text-[30px] font-bold tracking-tight text-white">
+        1.20x <span className="text-[14px] font-medium text-[#d5f518]">target cap</span>
+      </p>
+      <div className="mt-4 grid grid-cols-3 gap-1.5 text-center">
+        {[
+          ["Shares", "Fungible"],
+          ["Claim", "Anytime"],
+          ["Asset", "USDC"],
+        ].map(([k, v]) => (
+          <div key={k} className="rounded-xl bg-white/[0.05] px-2 py-2">
+            <p className="mono text-[9.5px] uppercase text-[#7e8a83]">{k}</p>
+            <p className="mt-0.5 text-[11.5px] font-semibold text-white">{v}</p>
+          </div>
+        ))}
+      </div>
+    </TiltCard>,
+
+    <TiltCard key="guardrail" offsetClass="mt-2">
+      <div className="flex items-center justify-between">
+        <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#f4f5f2] text-[#0d0e0d]">
+          <Lock size={16} />
+        </span>
+        <span className="mono text-[10.5px] font-semibold text-[#92400e]">RISK GUARDRAIL</span>
+      </div>
+      <p className="mt-4 text-[17px] font-bold tracking-tight">Delinquency Step-Up</p>
+      <p className="mt-1.5 text-[13px] leading-snug text-[#575c58]">
+        If term expires unpaid, backer share automatically steps up +30% while keeping at least 20% for seller ops.
+      </p>
+      <div className="mono mt-4 flex items-center justify-between text-[11px] font-semibold text-[#116b45]">
+        <span>On-chain enforcement</span>
+        <ArrowUpRight size={13} />
+      </div>
+    </TiltCard>,
   ];
 
   return (
-    <div ref={ref} className="relative mt-10 w-full overflow-hidden py-4" style={{ maskImage: "linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent)" }}>
-      <motion.div style={{ x }}>
-        <div className="marquee-track flex w-max items-center gap-4 px-4">
-          {[...cards, ...cards].map((c, i) => (
-            <div key={i} className="flex h-[310px] items-center">{c}</div>
-          ))}
-        </div>
-      </motion.div>
+    <div className="relative mt-14 overflow-hidden py-6 md:mt-16">
+      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-12 bg-gradient-to-r from-[var(--page)] to-transparent sm:w-24" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12 bg-gradient-to-l from-[var(--page)] to-transparent sm:w-24" />
+
+      <div className="marquee-track flex w-max items-start gap-5 px-4">
+        {cards}
+        {cards.map((card, i) => (
+          <div key={"dup-" + i} aria-hidden>
+            {card}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

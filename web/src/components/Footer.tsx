@@ -1,57 +1,245 @@
+"use client";
 import Link from "next/link";
-import { ArrowUpRight, ArrowUp } from "lucide-react";
+import { ArrowUp, ArrowUpRight, RotateCcw } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { LogoMark } from "./Logo";
 import { contractUrl } from "@/lib/types";
 
-const FACTORY = "CBVDJDC7TL5IR3C2ZMKSTJR25PS3DMBKDKD36W3EOK6EGN5FCMRMV4PK";
-const VAULT = "CACR5LWSHDKEO23QNA3OBKYMLK6YD4F6SWUKVHSCG5VQSHAU7J4WO657";
-const USDC = "CCGDGP52FMEDB6JOQGLAWYKAMR6OTYARZ2D73R6QKXJRCJGE6S2V2J65";
+const FACTORY_ID = "CC7B7R7R5Q7Z5X6X4Z2Z4Z4Z"; // fallback display only if needed
+
+function DotMatrixWordmark() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const pointer = useRef<{ x: number; y: number; active: boolean }>({ x: -999, y: -999, active: false });
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let raf = 0;
+    let dots: { x: number; y: number; phase: number }[] = [];
+    let width = 0;
+    let height = 0;
+
+    function buildDots() {
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = Math.max(320, Math.floor(rect.width));
+      height = Math.max(120, Math.floor(rect.height));
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Rasterize crisp lowercase "accrua" offscreen
+      const off = document.createElement("canvas");
+      off.width = width;
+      off.height = height;
+      const octx = off.getContext("2d")!;
+      octx.clearRect(0, 0, width, height);
+      const fontSize = Math.min(height * 0.96, width * 0.255);
+      octx.font = `800 ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
+      octx.textAlign = "center";
+      octx.textBaseline = "middle";
+      octx.fillStyle = "#ffffff";
+      octx.fillText("accrua", width / 2, height * 0.54);
+
+      const img = octx.getImageData(0, 0, width, height).data;
+      const step = width < 640 ? 6 : 8;
+      const next: { x: number; y: number; phase: number }[] = [];
+
+      for (let y = Math.floor(step / 2); y < height; y += step) {
+        for (let x = Math.floor(step / 2); x < width; x += step) {
+          const alpha = img[(y * width + x) * 4 + 3];
+          if (alpha > 110) {
+            next.push({ x, y, phase: (x * 0.015 + y * 0.025) % (Math.PI * 2) });
+          }
+        }
+      }
+      dots = next;
+    }
+
+    buildDots();
+    const ro = new ResizeObserver(buildDots);
+    ro.observe(canvas);
+
+    function render(t: number) {
+      if (!ctx) return;
+      ctx.clearRect(0, 0, width, height);
+      const time = t * 0.0018;
+      const px = pointer.current.x;
+      const py = pointer.current.y;
+      const active = pointer.current.active;
+      const radius = width < 640 ? 110 : 190;
+      const baseR = width < 640 ? 1.85 : 2.35;
+
+      for (let i = 0; i < dots.length; i++) {
+        const d = dots[i];
+        const shimmer = 0.72 + 0.28 * Math.sin(time + d.phase);
+        let r = baseR;
+        let fill = `rgba(235, 240, 236, ${(0.65 * shimmer).toFixed(2)})`;
+
+        if (active) {
+          const dx = d.x - px;
+          const dy = d.y - py;
+          const dist = Math.hypot(dx, dy);
+          if (dist < radius) {
+            const k = 1 - dist / radius;
+            const ease = k * k;
+            r = baseR + ease * 1.9;
+            // Blend from emerald glow to electric lime at center
+            const red = Math.round(16 + (213 - 16) * ease);
+            const green = Math.round(185 + (245 - 185) * ease);
+            const blue = Math.round(129 + (24 - 129) * ease);
+            fill = `rgba(${red}, ${green}, ${blue}, ${(0.85 + 0.15 * ease).toFixed(2)})`;
+          }
+        }
+
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+      raf = requestAnimationFrame(render);
+    }
+
+    raf = requestAnimationFrame(render);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, []);
+
+  return (
+    <div
+      className="relative mt-10 h-[130px] w-full select-none overflow-hidden sm:h-[180px] md:h-[230px]"
+      onMouseMove={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        pointer.current = { x: e.clientX - rect.left, y: e.clientY - rect.top, active: true };
+      }}
+      onMouseLeave={() => {
+        pointer.current.active = false;
+      }}
+    >
+      <canvas ref={canvasRef} className="h-full w-full" aria-label="Accrua dot matrix wordmark" />
+    </div>
+  );
+}
 
 export function Footer() {
+  function replayIntro() {
+    if (typeof window === "undefined") return;
+    sessionStorage.removeItem("accrua_intro_seen");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.dispatchEvent(new CustomEvent("accrua:replay-intro"));
+  }
+
   return (
-    <footer className="grid-dark relative mt-10 overflow-hidden text-white">
-      <div className="wrap pt-20 pb-6">
-        <div className="grid gap-12 md:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
-          <div>
-            <LogoMark size={34} />
-            <p className="mono mt-4 text-[11px] uppercase tracking-[0.18em] text-[#a9a3b4]">Accrua . Revenue notes for paid APIs</p>
-            <p className="mono mt-2 text-[11px] uppercase tracking-[0.18em] text-[#7d7788]">Stellar testnet . Soroban . x402</p>
+    <footer className="relative mt-24 bg-[#0b0c0b] pt-16 text-white md:pt-24">
+      <div className="wrap">
+        <div className="grid gap-12 border-b border-white/10 pb-14 md:grid-cols-12">
+          <div className="md:col-span-5">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10">
+                <LogoMark size={20} />
+              </span>
+              <span className="text-[19px] font-bold tracking-tight">Accrua</span>
+            </div>
+            <p className="mt-4 max-w-sm text-[14.5px] leading-relaxed text-[#9aa49e]">
+              Institutional revenue-based financing for x402 paid APIs. Built natively on Stellar Soroban smart contracts with instant USDC waterfall splits.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <span className="mono inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] text-[#c7d1cb]">
+                <span className="live-dot" /> Stellar Testnet Live
+              </span>
+              <button
+                onClick={replayIntro}
+                className="mono inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[11px] text-[#9aa49e] transition-colors hover:border-[#d5f518]/50 hover:text-[#d5f518]"
+              >
+                <RotateCcw size={11} /> Replay intro
+              </button>
+            </div>
           </div>
-          <div>
-            <p className="mono text-[11px] uppercase tracking-[0.18em] text-[#7d7788]">Product</p>
-            <ul className="mt-4 space-y-2.5 text-[15px] text-[#d8d3e0]">
-              <li><Link href="/vaults">Live vaults</Link></li>
-              <li><Link href="/simulator">x402 flow</Link></li>
-              <li><Link href="/notes">Issue or fund a note</Link></li>
-              <li><Link href="/activity">Activity</Link></li>
+
+          <div className="md:col-span-2">
+            <p className="mono text-[11px] uppercase tracking-[0.16em] text-[#758079]">Protocol</p>
+            <ul className="mt-4 space-y-2.5 text-[14px] text-[#c7d1cb]">
+              <li><Link href="/" className="transition-colors hover:text-[#d5f518]">Overview</Link></li>
+              <li><Link href="/vaults" className="transition-colors hover:text-[#d5f518]">Live Vaults</Link></li>
+              <li><Link href="/simulator" className="transition-colors hover:text-[#d5f518]">x402 Simulator</Link></li>
+              <li><Link href="/notes" className="transition-colors hover:text-[#d5f518]">Issue &amp; Fund</Link></li>
+              <li><Link href="/activity" className="transition-colors hover:text-[#d5f518]">Event Ledger</Link></li>
             </ul>
           </div>
-          <div>
-            <p className="mono text-[11px] uppercase tracking-[0.18em] text-[#7d7788]">On chain</p>
-            <ul className="mt-4 space-y-2.5 text-[15px] text-[#d8d3e0]">
-              <li><a className="inline-flex items-center gap-1" href={contractUrl(FACTORY)} target="_blank" rel="noreferrer">Factory <ArrowUpRight size={13} /></a></li>
-              <li><a className="inline-flex items-center gap-1" href={contractUrl(VAULT)} target="_blank" rel="noreferrer">Seller vault <ArrowUpRight size={13} /></a></li>
-              <li><a className="inline-flex items-center gap-1" href={contractUrl(USDC)} target="_blank" rel="noreferrer">Test USDC <ArrowUpRight size={13} /></a></li>
-              <li><a className="inline-flex items-center gap-1" href="https://www.x402.org" target="_blank" rel="noreferrer">x402 <ArrowUpRight size={13} /></a></li>
+
+          <div className="md:col-span-2">
+            <p className="mono text-[11px] uppercase tracking-[0.16em] text-[#758079]">Verification</p>
+            <ul className="mt-4 space-y-2.5 text-[14px] text-[#c7d1cb]">
+              <li>
+                <a
+                  href={contractUrl("CCGDGP52FMEDB6JOQGLAWYKAMR6OTYARZ2D73R6QKXJRCJGE6S2V2J65")}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 transition-colors hover:text-[#d5f518]"
+                >
+                  Test USDC SAC <ArrowUpRight size={13} />
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://stellar.expert/explorer/testnet"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 transition-colors hover:text-[#d5f518]"
+                >
+                  Stellar Expert <ArrowUpRight size={13} />
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://www.freighter.app"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 transition-colors hover:text-[#d5f518]"
+                >
+                  Freighter Wallet <ArrowUpRight size={13} />
+                </a>
+              </li>
             </ul>
           </div>
-          <div>
-            <p className="mono text-[11px] uppercase tracking-[0.18em] text-[#7d7788]">Get started</p>
-            <p className="mt-4 text-[15px] text-[#d8d3e0]">Point your paid API at a vault and raise against the revenue it already earns.</p>
-            <div className="btn-group mt-5">
-              <Link href="/simulator" className="btn-accent">Run a paid call</Link>
-              <Link href="/simulator" className="btn-round" aria-label="Run a paid call"><ArrowUpRight size={18} /></Link>
+
+          <div className="md:col-span-3">
+            <p className="mono text-[11px] uppercase tracking-[0.16em] text-[#758079]">Start Settling</p>
+            <p className="mt-4 text-[14px] leading-relaxed text-[#9aa49e]">
+              Trigger a live HTTP 402 paid call and watch the Soroban vault split USDC in real time.
+            </p>
+            <div className="btn-group btn-group-dark mt-5">
+              <Link href="/simulator" className="btn-lime btn-lime-on-dark h-[42px] px-5 text-[13.5px]">
+                <span>Run x402 call</span>
+              </Link>
+              <Link href="/simulator" aria-label="Run x402 call" className="btn-round h-[42px] w-[42px]">
+                <ArrowUpRight size={16} />
+              </Link>
             </div>
           </div>
         </div>
-        <div className="mt-14 flex items-center justify-between border-t border-white/10 pt-5 text-[12px] text-[#8d8798]">
-          <span className="mono uppercase tracking-[0.16em]">Built on Stellar</span>
-          <a href="#top" className="mono inline-flex items-center gap-1 uppercase tracking-[0.16em]">Back to top <ArrowUp size={12} /></a>
-        </div>
-        <div className="dots-word mt-6 select-none text-center text-[26vw] leading-[0.78] md:text-[23vw]" aria-hidden>
-          accrua
+
+        <div className="mt-7 flex flex-wrap items-center justify-between gap-4 text-[12px] text-[#758079]">
+          <span className="mono uppercase tracking-[0.12em]">
+            &copy; {new Date().getFullYear()} Accrua Protocol &middot; Stellar Soroban x402
+          </span>
+          <a
+            href="#top"
+            className="mono inline-flex items-center gap-1.5 uppercase tracking-[0.12em] text-[#a6b4ac] transition-colors hover:text-[#d5f518]"
+          >
+            Back to top <ArrowUp size={13} />
+          </a>
         </div>
       </div>
+
+      {/* Interactive Cursor-Spotlight Dot-Matrix Wordmark */}
+      <DotMatrixWordmark />
     </footer>
   );
 }

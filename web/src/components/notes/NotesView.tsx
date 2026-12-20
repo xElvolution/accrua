@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Check, ExternalLink, Loader2, RefreshCw } from "lucide-react";
+import { ArrowUpRight, Check, ExternalLink, Loader2, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageHead } from "../PageHead";
 import { StatusPill } from "../StatusPill";
@@ -31,13 +31,11 @@ export function NotesView() {
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [done, setDone] = useState<Done[]>([]);
 
-  // issue form
   const [raise, setRaise] = useState("500");
   const [cap, setCap] = useState(120);
   const [take, setTake] = useState(20);
   const [window_, setWindow] = useState(7);
   const [term, setTerm] = useState(30);
-  // fund form
   const [amount, setAmount] = useState("");
 
   const loadAccount = useCallback(async () => {
@@ -52,6 +50,7 @@ export function NotesView() {
       setAcct(null);
     }
   }, [wallet.address]);
+
   useEffect(() => {
     loadAccount();
   }, [loadAccount]);
@@ -68,7 +67,7 @@ export function NotesView() {
     try {
       const r = await fn();
       setDone((d) => [{ label, hash: r.hash }, ...d]);
-      setMsg({ kind: "ok", text: label + " confirmed on Stellar testnet." });
+      setMsg({ kind: "ok", text: label + " confirmed on Stellar Testnet." });
       await Promise.all([refresh(), loadAccount()]);
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "Transaction failed" });
@@ -109,11 +108,21 @@ export function NotesView() {
     const stroops = toStroops(amount);
     if (!stroops) return setMsg({ kind: "err", text: "Enter an amount above zero." });
     act("Buy shares", () =>
-      buildAndSend(wallet.sign, { source, target: "vault", method: "buy_shares", args: { backer: source, note_id: note.id, amount: stroops } }),
+      buildAndSend(wallet.sign, {
+        source,
+        target: "vault",
+        method: "buy_shares",
+        args: { backer: source, note_id: note.id, amount: stroops },
+      }),
     );
   }
 
-  async function simple(label: string, method: string, args: Record<string, unknown> = {}, target: "vault" | "factory" | "usdc" = "vault") {
+  async function simple(
+    label: string,
+    method: string,
+    args: Record<string, unknown> = {},
+    target: "vault" | "factory" | "usdc" = "vault",
+  ) {
     const source = await ensureWallet();
     if (!source) return;
     act(label, () => buildAndSend(wallet.sign, { source, target, method, args }));
@@ -139,189 +148,450 @@ export function NotesView() {
     return !acct.exists || Number(acct.xlm) < 2 || !acct.trustline || Number(acct.usdc) === 0;
   }, [wallet.address, acct]);
 
-  const repayableNotes = (vault?.notes ?? []).filter((n) => ["Repaid", "Defaulted", "Repaying", "Delinquent"].includes(n.status));
+  const repayableNotes = (vault?.notes ?? []).filter((n) =>
+    ["Repaid", "Defaulted", "Repaying", "Delinquent"].includes(n.status),
+  );
+  const cancelledNotes = (vault?.notes ?? []).filter((n) => n.status === "Cancelled");
+
+  const raiseNum = Math.max(0, Number(raise) || 0);
+  const projectedCap = raiseNum * (cap / 100);
+  const projectedYield = projectedCap - raiseNum;
 
   return (
     <div className="pb-24">
       <PageHead
-        eyebrow="Issue or fund"
-        title="Open a note."
-        accent="Back a note."
-        sub="Sellers open a revenue note on their vault. Backers buy shares in USDC, signed in Freighter. Every transaction is built here, signed by your wallet and submitted to Stellar testnet."
+        eyebrow="Capital Markets Desk"
+        title="Issue & fund"
+        accent="revenue notes."
+        sub="Connect Freighter on Stellar Testnet to structure a fixed-cap revenue note as a seller, purchase pro-rata shares as a backer, or claim accrued USDC."
       />
 
-      <div className="wrap mt-12 grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
-        {/* left: wallet + funding */}
-        <div className="flex flex-col gap-4">
-          <div className="grid-dark island p-6 text-white md:p-7">
+      <div className="wrap mt-12 grid gap-6 lg:grid-cols-12">
+        {/* Left: Wallet & Onboarding Checklist */}
+        <div className="space-y-6 lg:col-span-4">
+          <div className="grid-dark island p-6 text-white">
             <div className="flex items-center justify-between">
-              <p className="mono text-[11px] uppercase tracking-[0.16em] text-[#a79fba]">Your wallet</p>
-              {wallet.address && <button onClick={() => { loadAccount(); }} className="text-[#cfc8dc]" aria-label="Refresh balances"><RefreshCw size={15} /></button>}
+              <span className="mono inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-[#d5f518]">
+                <Wallet size={13} /> Freighter Wallet
+              </span>
+              {wallet.address && (
+                <button
+                  type="button"
+                  onClick={() => loadAccount()}
+                  className="rounded-lg p-1.5 text-[#a6b4ac] hover:bg-white/10 hover:text-white"
+                  aria-label="Refresh balances"
+                >
+                  <RefreshCw size={14} />
+                </button>
+              )}
             </div>
+
             {wallet.address ? (
-              <>
-                <a href={accountUrl(wallet.address)} target="_blank" rel="noreferrer" className="mono mt-3 inline-flex items-center gap-1 text-[15px]">{short(wallet.address, 8, 8)} <ExternalLink size={13} /></a>
-                <p className="mt-1 text-[13px] text-[#b3acc0]">{isSeller ? "This is the vault seller." : "Backer account"}</p>
+              <div className="mt-4">
+                <a
+                  href={accountUrl(wallet.address)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mono inline-flex items-center gap-1.5 text-[14px] font-semibold text-white hover:text-[#d5f518]"
+                >
+                  {short(wallet.address, 8, 8)} <ExternalLink size={12} />
+                </a>
+                <p className="mt-1 text-[12px] text-[#8b9890]">
+                  Role: {isSeller ? "Vault Seller" : "Liquidity Backer"}
+                </p>
+
                 <div className="mt-5 grid grid-cols-2 gap-3">
-                  <div className="rounded-2xl bg-white/5 p-4"><p className="text-[12px] text-[#a79fba]">XLM</p><p className="mt-1 text-[22px] font-semibold">{acct ? Number(acct.xlm).toLocaleString("en-US", { maximumFractionDigits: 2 }) : "..."}</p></div>
-                  <div className="rounded-2xl bg-white/5 p-4"><p className="text-[12px] text-[#a79fba]">Test USDC</p><p className="mt-1 text-[22px] font-semibold">{acct ? Number(acct.usdc).toLocaleString("en-US", { maximumFractionDigits: 2 }) : "..."}</p></div>
+                  <div className="rounded-2xl bg-white/5 p-3.5">
+                    <p className="mono text-[10px] uppercase text-[#8b9890]">XLM Balance</p>
+                    <p className="tnum mt-1 text-[18px] font-bold">{acct ? Number(acct.xlm).toFixed(1) : "..."}</p>
+                  </div>
+                  <div className="rounded-2xl bg-white/5 p-3.5">
+                    <p className="mono text-[10px] uppercase text-[#8b9890]">Test USDC</p>
+                    <p className="tnum mt-1 text-[18px] font-bold text-[#d5f518]">
+                      {acct ? Number(acct.usdc).toFixed(2) : "..."}
+                    </p>
+                  </div>
                 </div>
-                <button onClick={wallet.disconnect} className="mt-4 text-[13px] text-[#cfc8dc] underline underline-offset-4">Disconnect</button>
-              </>
+
+                <button
+                  type="button"
+                  onClick={wallet.disconnect}
+                  className="mt-4 text-[12.5px] text-[#a6b4ac] underline underline-offset-4 hover:text-white"
+                >
+                  Disconnect wallet
+                </button>
+              </div>
             ) : (
-              <>
-                <p className="mt-3 text-[22px] font-semibold tracking-tight">Connect Freighter to continue</p>
-                <p className="mt-2 text-[14px] text-[#b3acc0]">Freighter signs every note, funding and claim transaction on Stellar testnet.</p>
-                <button onClick={wallet.connect} disabled={wallet.connecting} className="btn-accent mt-5">{wallet.connecting ? "Connecting" : "Connect wallet"}</button>
-                {wallet.error && <p className="mt-3 text-[13px] text-[#f3b7b7]">{wallet.error}</p>}
-              </>
+              <div className="mt-4">
+                <p className="text-[14px] leading-relaxed text-[#a6b4ac]">
+                  Connect your Freighter browser extension on Stellar Testnet to sign transactions directly.
+                </p>
+                <button
+                  type="button"
+                  onClick={wallet.connect}
+                  disabled={wallet.connecting}
+                  className="btn-lime btn-lime-on-dark mt-5 w-full"
+                >
+                  <span>{wallet.connecting ? "Connecting..." : "Connect Freighter"}</span>
+                </button>
+                {wallet.error && <p className="mt-3 text-[12.5px] text-[#fca5a5]">{wallet.error}</p>}
+              </div>
             )}
           </div>
 
-          <div className="soft-card p-6 md:p-7">
-            <p className="mono text-[11px] uppercase tracking-[0.16em] text-[var(--grey)]">Testnet funding</p>
-            <h3 className="mt-2 text-[22px] font-semibold tracking-tight">Get ready to sign</h3>
-            <ol className="mt-4 space-y-3 text-[14px] text-[var(--grey)]">
-              <li className="flex gap-3"><span className="mono text-[12px] text-[var(--muted)]">01</span><span>Install Freighter and switch it to <b className="text-[var(--ink)]">Test Net</b> in Settings, Network.</span></li>
-              <li className="flex gap-3"><span className="mono text-[12px] text-[var(--muted)]">02</span><span>Fund XLM for fees with Friendbot. {wallet.address && <button onClick={friendbot} className="font-semibold text-[#6d4fd1] underline underline-offset-4">Fund my wallet</button>}</span></li>
-              <li className="flex gap-3"><span className="mono text-[12px] text-[var(--muted)]">03</span><span>Add a trustline to test USDC. {wallet.address && acct && !acct.trustline && <button onClick={() => simple("Add USDC trustline", "trust", {}, "usdc")} className="font-semibold text-[#6d4fd1] underline underline-offset-4">Add trustline</button>} {acct?.trustline && <span className="inline-flex items-center gap-1 text-[#1f7a4a]"><Check size={13} /> trustline set</span>}</span></li>
-              <li className="flex gap-3"><span className="mono text-[12px] text-[var(--muted)]">04</span><span>Test USDC is issued by <span className="mono text-[12px] text-[var(--ink)]">{short("GDT7BO3T67KLDWRJWPGP67D6YSN6FISRWKH6HLGW6AUNE4QQDFYIL42M", 6, 6)}</span>. Ask the Accrua team for a test USDC transfer if your balance is zero.</span></li>
-            </ol>
-            {needsFunding && <p className="mt-4 rounded-xl bg-[#fbeedb] px-3 py-2 text-[13px] text-[#9a5b12]">This wallet still needs funding before it can back a note.</p>}
-          </div>
-
-          {done.length > 0 && (
-            <div className="soft-card p-6">
-              <p className="mono text-[11px] uppercase tracking-[0.16em] text-[var(--grey)]">Your transactions</p>
-              <ul className="mt-3 space-y-2 text-[14px]">
-                {done.map((d) => (
-                  <li key={d.hash} className="flex items-center justify-between gap-3">
-                    <span>{d.label}</span>
-                    <a href={txUrl(d.hash)} target="_blank" rel="noreferrer" className="mono inline-flex items-center gap-1 text-[#6d4fd1]">{short(d.hash, 8, 6)} <ArrowUpRight size={12} /></a>
-                  </li>
-                ))}
-              </ul>
+          {/* Testnet Readiness Checklist */}
+          <div className="soft-card p-6">
+            <div className="flex items-center justify-between">
+              <span className="eyebrow">Testnet Setup</span>
+              {wallet.address && !needsFunding && (
+                <span className="mono inline-flex items-center gap-1 text-[11px] font-semibold text-[#116b45]">
+                  <ShieldCheck size={13} /> Ready
+                </span>
+              )}
             </div>
-          )}
+            <ol className="mt-4 space-y-3.5 text-[13.5px] text-[var(--grey)]">
+              <li className="flex gap-3">
+                <span className="mono text-[12px] font-semibold text-[var(--muted)]">01</span>
+                <span>
+                  Install{" "}
+                  <a href="https://www.freighter.app" target="_blank" rel="noreferrer" className="font-semibold text-[var(--ink)] underline underline-offset-4">
+                    Freighter
+                  </a>{" "}
+                  and switch network to Testnet.
+                </span>
+              </li>
+              <li className="flex gap-3">
+                <span className="mono text-[12px] font-semibold text-[var(--muted)]">02</span>
+                <span>
+                  Fund XLM for gas via Friendbot.{" "}
+                  {wallet.address && (
+                    <button type="button" onClick={friendbot} className="font-semibold text-[#116b45] underline underline-offset-4">
+                      Fund my wallet
+                    </button>
+                  )}
+                </span>
+              </li>
+              <li className="flex gap-3">
+                <span className="mono text-[12px] font-semibold text-[var(--muted)]">03</span>
+                <span>
+                  Add test USDC trustline.{" "}
+                  {wallet.address && acct && !acct.trustline && (
+                    <button
+                      type="button"
+                      onClick={() => simple("Add USDC trustline", "trust", {}, "usdc")}
+                      className="font-semibold text-[#116b45] underline underline-offset-4"
+                    >
+                      Add trustline
+                    </button>
+                  )}
+                  {acct?.trustline && (
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#116b45]">
+                      <Check size={13} /> Active
+                    </span>
+                  )}
+                </span>
+              </li>
+            </ol>
+          </div>
         </div>
 
-        {/* right: forms */}
-        <div className="flex flex-col gap-4">
+        {/* Right: Issue / Fund Workspace + Claims */}
+        <div className="space-y-6 lg:col-span-8">
           <div className="soft-card p-6 md:p-8">
-            <div className="flex items-center gap-2 rounded-full bg-[#eceaf0] p-1 w-fit">
-              {(["fund", "issue"] as const).map((t) => (
-                <button key={t} onClick={() => setTab(t)} className={"relative rounded-full px-5 py-2 text-[14px] font-medium " + (tab === t ? "text-white" : "text-[var(--grey)]")}>
-                  {tab === t && <motion.span layoutId="notes-tab" className="absolute inset-0 rounded-full bg-[#141218]" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
-                  <span className="relative">{t === "fund" ? "Fund a note" : "Issue a note"}</span>
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--hair)] pb-5">
+              <div className="inline-flex rounded-full bg-[#f4f5f2] p-1">
+                {(["fund", "issue"] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTab(t)}
+                    className={
+                      "relative rounded-full px-5 py-2 text-[14px] font-semibold transition-colors " +
+                      (tab === t ? "text-white" : "text-[var(--grey)] hover:text-[var(--ink)]")
+                    }
+                  >
+                    {tab === t && (
+                      <motion.span
+                        layoutId="notes-tab"
+                        transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                        className="absolute inset-0 rounded-full bg-[#0f1110]"
+                      />
+                    )}
+                    <span className="relative z-10">{t === "fund" ? "Fund Note (Backer)" : "Issue Note (Seller)"}</span>
+                  </button>
+                ))}
+              </div>
+              {active && (
+                <div className="flex items-center gap-2">
+                  <span className="mono text-[12px] text-[var(--muted)]">Active Note #{active.id}</span>
+                  <StatusPill status={active.status} />
+                </div>
+              )}
             </div>
+
+            {msg && (
+              <div
+                className={
+                  "mt-5 rounded-2xl border px-4 py-3 text-[13.5px] font-medium " +
+                  (msg.kind === "ok"
+                    ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#065f46]"
+                    : "border-[#fecaca] bg-[#fef2f2] text-[#991b1b]")
+                }
+              >
+                {msg.text}
+              </div>
+            )}
 
             <AnimatePresence mode="wait">
               {tab === "issue" ? (
-                <motion.div key="issue" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-6">
-                  <p className="text-[15px] text-[var(--grey)]">
-                    {active ? "The vault already has note #" + active.id + " " + active.status.toLowerCase() + ". A new note can open once it closes." : "Set the terms. Backers see them on chain before they buy."}
-                  </p>
-                  {wallet.address && !isSeller && <p className="mt-2 text-[13px] text-[#9a5b12]">Only the vault seller can open a note on this vault.</p>}
-                  <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                    <label className="block text-[13px] text-[var(--grey)]">Raise target (USDC)
-                      <input className="field mt-1.5" inputMode="decimal" value={raise} onChange={(e) => setRaise(e.target.value)} />
+                <motion.div
+                  key="issue"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  className="mt-6 space-y-6"
+                >
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block">
+                      <span className="mono text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">Raise Target (USDC)</span>
+                      <input
+                        type="number"
+                        min="1"
+                        value={raise}
+                        onChange={(e) => setRaise(e.target.value)}
+                        className="tnum mt-1.5 w-full rounded-2xl border border-[var(--hair)] bg-[#f9faf7] px-4 py-3 text-[16px] font-semibold outline-none focus:border-[#0d0e0d]"
+                      />
                     </label>
-                    <label className="block text-[13px] text-[var(--grey)]">Repayment cap: {(cap / 100).toFixed(2)}x
-                      <input type="range" min={110} max={130} step={1} value={cap} onChange={(e) => setCap(Number(e.target.value))} className="mt-4 w-full accent-[#6d4fd1]" />
+                    <label className="block">
+                      <span className="mono text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">Repayment Cap ({(cap / 100).toFixed(2)}x)</span>
+                      <input
+                        type="range"
+                        min={105}
+                        max={200}
+                        step={5}
+                        value={cap}
+                        onChange={(e) => setCap(Number(e.target.value))}
+                        className="mt-4 w-full accent-[#07382b]"
+                      />
                     </label>
-                    <label className="block text-[13px] text-[var(--grey)]">Revenue share to backers: {take}%
-                      <input type="range" min={5} max={80} step={1} value={take} onChange={(e) => setTake(Number(e.target.value))} className="mt-4 w-full accent-[#6d4fd1]" />
+                    <label className="block">
+                      <span className="mono text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">Backer Take Rate ({take}%)</span>
+                      <input
+                        type="range"
+                        min={5}
+                        max={60}
+                        step={5}
+                        value={take}
+                        onChange={(e) => setTake(Number(e.target.value))}
+                        className="mt-4 w-full accent-[#07382b]"
+                      />
                     </label>
-                    <label className="block text-[13px] text-[var(--grey)]">Funding window (days)
-                      <input className="field mt-1.5" inputMode="numeric" value={window_} onChange={(e) => setWindow(Math.max(1, Number(e.target.value) || 1))} />
-                    </label>
-                    <label className="block text-[13px] text-[var(--grey)]">Term (days)
-                      <input className="field mt-1.5" inputMode="numeric" value={term} onChange={(e) => setTerm(Math.max(1, Number(e.target.value) || 1))} />
-                    </label>
-                    <div className="rounded-2xl bg-[#f3effa] p-4 text-[13px] text-[var(--grey)]">
-                      Backers are owed up to <b className="text-[var(--ink)]">{(Number(raise || 0) * cap / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })} USDC</b>, repaid from {take}% of each paid call.
+                    <div className="grid grid-cols-2 gap-3">
+                      <label className="block">
+                        <span className="mono text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">Window (d)</span>
+                        <input
+                          type="number"
+                          min="1"
+                          value={window_}
+                          onChange={(e) => setWindow(Number(e.target.value))}
+                          className="tnum mt-1.5 w-full rounded-2xl border border-[var(--hair)] bg-[#f9faf7] px-3 py-2.5 text-[15px] font-semibold"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="mono text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">Term (d)</span>
+                        <input
+                          type="number"
+                          min="1"
+                          value={term}
+                          onChange={(e) => setTerm(Number(e.target.value))}
+                          className="tnum mt-1.5 w-full rounded-2xl border border-[var(--hair)] bg-[#f9faf7] px-3 py-2.5 text-[15px] font-semibold"
+                        />
+                      </label>
                     </div>
                   </div>
-                  <div className="btn-group mt-6">
-                    <button onClick={issue} disabled={Boolean(active) || busy !== null} className="btn-accent disabled:opacity-50">
-                      {busy === "Open note" ? <Loader2 size={16} className="animate-spin" /> : null}
-                      {wallet.address ? "Open note in Freighter" : "Connect and open note"}
-                    </button>
-                    <button onClick={issue} disabled={Boolean(active) || busy !== null} className="btn-round disabled:opacity-50" aria-label="Open note"><ArrowUpRight size={18} /></button>
+
+                  {/* Live Projection Box */}
+                  <div className="grid grid-cols-3 gap-3 rounded-2xl bg-[#0f1110] p-4 text-white">
+                    <div>
+                      <p className="mono text-[10px] uppercase text-[#8b9890]">Total Cap</p>
+                      <p className="tnum mt-1 text-[18px] font-bold">{"$" + projectedCap.toFixed(0)}</p>
+                    </div>
+                    <div>
+                      <p className="mono text-[10px] uppercase text-[#8b9890]">Backer Yield</p>
+                      <p className="tnum mt-1 text-[18px] font-bold text-[#d5f518]">{"+$" + projectedYield.toFixed(0)}</p>
+                    </div>
+                    <div>
+                      <p className="mono text-[10px] uppercase text-[#8b9890]">Seller Keeps</p>
+                      <p className="tnum mt-1 text-[18px] font-bold text-[#6ee7b7]">{100 - take}% / call</p>
+                    </div>
                   </div>
-                  {active && isSeller && active.status === "Funding" && (
-                    <button onClick={() => simple("Cancel note", "cancel_note", { note_id: active.id })} className="ml-4 text-[14px] text-[var(--grey)] underline underline-offset-4">Cancel note #{active.id}</button>
-                  )}
+
+                  <div className="flex flex-wrap items-center gap-4">
+                    <div className="btn-group">
+                      <button
+                        type="button"
+                        onClick={issue}
+                        disabled={Boolean(active) || busy !== null}
+                        className="btn-lime disabled:opacity-50"
+                      >
+                        <span>
+                          {busy === "Open note" ? "Signing..." : active ? "Close active note first" : "Open note in Freighter"}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={issue}
+                        disabled={Boolean(active) || busy !== null}
+                        className="btn-round disabled:opacity-50"
+                        aria-label="Open note"
+                      >
+                        <ArrowUpRight size={17} />
+                      </button>
+                    </div>
+                    {active && active.status === "Funding" && (
+                      <button
+                        type="button"
+                        onClick={() => simple("Cancel note", "cancel_note", { note_id: active.id })}
+                        className="text-[13.5px] font-medium text-[var(--grey)] underline underline-offset-4 hover:text-[var(--ink)]"
+                      >
+                        Cancel note #{active.id}
+                      </button>
+                    )}
+                  </div>
                 </motion.div>
               ) : (
-                <motion.div key="fund" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-6">
+                <motion.div
+                  key="fund"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  className="mt-6"
+                >
                   {funding ? (
-                    <>
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <p className="text-[24px] font-semibold tracking-tight">Note #{funding.id}</p>
-                        <StatusPill status={funding.status} />
-                      </div>
-                      <div className="mt-4 flex justify-between text-[13px] text-[var(--grey)]"><span>Raised {usdc(funding.raised, 0)} of {usdc(funding.raiseTarget, 0)} USDC</span><span>{usdc(String(remaining), 0)} USDC left</span></div>
-                      <div className="progress mt-2"><span style={{ width: (Number(funding.raised) / Number(funding.raiseTarget)) * 100 + "%" }} /></div>
-                      <div className="mt-5 grid grid-cols-3 gap-3 text-[13px]">
-                        <div><p className="text-[var(--muted)]">Cap</p><p className="font-semibold">{(funding.capBps / 10000).toFixed(2)}x</p></div>
-                        <div><p className="text-[var(--muted)]">Revenue share</p><p className="font-semibold">{funding.takeRateBps / 100}%</p></div>
-                        <div><p className="text-[var(--muted)]">Backers</p><p className="font-semibold">{funding.backerCount}</p></div>
-                      </div>
-                      <label className="mt-6 block text-[13px] text-[var(--grey)]">Amount to back (USDC)
-                        <input className="field mt-1.5" inputMode="decimal" placeholder={"Up to " + usdc(String(remaining), 0)} value={amount} onChange={(e) => setAmount(e.target.value)} />
-                      </label>
-                      <div className="btn-group mt-5">
-                        <button onClick={() => fund(funding)} disabled={busy !== null} className="btn-accent">{busy === "Buy shares" ? <Loader2 size={16} className="animate-spin" /> : null}{wallet.address ? "Buy shares in Freighter" : "Connect and buy shares"}</button>
-                        <button onClick={() => fund(funding)} disabled={busy !== null} className="btn-round" aria-label="Buy shares"><ArrowUpRight size={18} /></button>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="rounded-[22px] bg-[#f6f3fb] p-6">
-                      <p className="text-[20px] font-semibold tracking-tight">No note is open for funding</p>
-                      <p className="mt-2 text-[14px] text-[var(--grey)]">
-                        {active ? "Note #" + active.id + " is " + active.status.toLowerCase() + " and is being repaid from paid calls. Watch it on the live vaults page." : "The seller has not opened a new note yet."}
-                      </p>
-                      {active && (
-                        <div className="mt-4">
-                          <div className="flex justify-between text-[13px] text-[var(--grey)]"><span>Repaid {usdc(active.repaid)} of {usdc(active.repayCap)} USDC</span><span>{(active.progressBps / 100).toFixed(2)}%</span></div>
-                          <div className="progress mt-2"><span style={{ width: Math.max(1.2, active.progressBps / 100) + "%" }} /></div>
+                    <div className="space-y-5">
+                      <div className="rounded-2xl border border-[var(--hair)] bg-[#f9faf7] p-5">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold">Funding Note #{funding.id}</span>
+                          <span className="mono text-[12px] font-semibold text-[#116b45]">
+                            {"$" + usdc(remaining)} USDC remaining
+                          </span>
                         </div>
-                      )}
-                      <a href="/vaults" className="btn-ghost mt-5">View live vaults <ArrowUpRight size={15} /></a>
+                        <div className="mt-3 grid grid-cols-3 gap-3 text-[13px]">
+                          <div>
+                            <span className="block text-[var(--muted)]">Target</span>
+                            <span className="tnum font-semibold">{"$" + usdc(funding.raiseTarget)}</span>
+                          </div>
+                          <div>
+                            <span className="block text-[var(--muted)]">Cap</span>
+                            <span className="tnum font-semibold">{"$" + usdc(funding.repayCap)}</span>
+                          </div>
+                          <div>
+                            <span className="block text-[var(--muted)]">Take Rate</span>
+                            <span className="tnum font-semibold">{(funding.takeRateBps / 100).toFixed(0)}%</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <label className="block">
+                        <span className="mono text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">Contribution Amount (USDC)</span>
+                        <input
+                          type="number"
+                          min="1"
+                          placeholder="100"
+                          value={amount}
+                          onChange={(e) => setAmount(e.target.value)}
+                          className="tnum mt-1.5 w-full rounded-2xl border border-[var(--hair)] bg-[#f9faf7] px-4 py-3 text-[16px] font-semibold outline-none focus:border-[#0d0e0d]"
+                        />
+                      </label>
+
+                      <div className="btn-group">
+                        <button type="button" onClick={() => fund(funding)} disabled={busy !== null} className="btn-lime">
+                          <span className="inline-flex items-center gap-2">
+                            {busy === "Buy shares" && <Loader2 size={15} className="animate-spin" />}
+                            {wallet.address ? "Buy shares in Freighter" : "Connect & buy shares"}
+                          </span>
+                        </button>
+                        <button type="button" onClick={() => fund(funding)} disabled={busy !== null} className="btn-round" aria-label="Buy shares">
+                          <ArrowUpRight size={17} />
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-[var(--hair)] bg-[#f9faf7] p-6">
+                      <p className="font-semibold text-[var(--ink)]">No note is currently in the Funding window.</p>
+                      <p className="mt-1.5 text-[14px] text-[var(--grey)]">
+                        {active
+                          ? "Note #" + active.id + " is already filled and actively repaying (" + usdc(active.repaid) + " / " + usdc(active.repayCap) + " USDC). You can claim accrued yield below or run paid calls in the Simulator."
+                          : "Switch to Issue Note to open a new funding round as the vault seller."}
+                      </p>
                     </div>
                   )}
                 </motion.div>
               )}
             </AnimatePresence>
-
-            {msg && (
-              <p className={"mt-5 rounded-xl px-4 py-3 text-[14px] " + (msg.kind === "ok" ? "bg-[#e3f3ea] text-[#1f7a4a]" : "bg-[#f9e2e2] text-[#a3302f]")}>{msg.text}</p>
-            )}
           </div>
 
-          <div className="soft-card p-6 md:p-8">
-            <p className="mono text-[11px] uppercase tracking-[0.16em] text-[var(--grey)]">Backer actions</p>
-            <h3 className="mt-2 text-[22px] font-semibold tracking-tight">Claim or refund</h3>
-            <p className="mt-1 text-[14px] text-[var(--grey)]">Claim repaid USDC from notes you backed, or refund a cancelled or expired note.</p>
+          {/* Claims & Refunds */}
+          <div className="soft-card p-6 md:p-7">
+            <span className="eyebrow">Backer Actions</span>
+            <h3 className="mt-2 text-[20px] font-bold tracking-tight">Claim accrued USDC &amp; escrow refunds</h3>
+
             <div className="mt-4 divide-y divide-[var(--hair)]">
-              {(vault?.notes ?? []).map((n) => (
-                <div key={n.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div className="flex items-center gap-3"><span className="text-[16px] font-medium">Note #{n.id}</span><StatusPill status={n.status} /></div>
-                  <div className="flex gap-2">
-                    {repayableNotes.includes(n) && (
-                      <button disabled={!wallet.address || busy !== null} onClick={() => simple("Claim note #" + n.id, "claim", { backer: wallet.address, note_id: n.id })} className="rounded-full border border-[#cfcad6] px-4 py-2 text-[13px] font-medium hover:bg-[#141218] hover:text-white disabled:opacity-40">Claim</button>
-                    )}
-                    {["Cancelled", "Expired"].includes(n.status) && (
-                      <button disabled={!wallet.address || busy !== null} onClick={() => simple("Refund note #" + n.id, "refund", { backer: wallet.address, note_id: n.id })} className="rounded-full border border-[#cfcad6] px-4 py-2 text-[13px] font-medium hover:bg-[#141218] hover:text-white disabled:opacity-40">Refund</button>
-                    )}
+              {repayableNotes.map((n) => (
+                <div key={n.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+                  <div className="flex items-center gap-3">
+                    <span className="mono font-bold">Note #{n.id}</span>
+                    <StatusPill status={n.status} />
+                    <span className="tnum text-[13px] text-[var(--grey)]">
+                      {"$" + usdc(n.repaid)} / {"$" + usdc(n.repayCap)} repaid
+                    </span>
                   </div>
+                  <button
+                    type="button"
+                    disabled={!wallet.address || busy !== null}
+                    onClick={() => simple("Claim note #" + n.id, "claim", { backer: wallet.address, note_id: n.id })}
+                    className="rounded-full border border-[#0d0e0d] px-4 py-1.5 text-[13px] font-semibold transition-colors hover:bg-[#0d0e0d] hover:text-[#d5f518] disabled:opacity-40"
+                  >
+                    Claim USDC
+                  </button>
                 </div>
               ))}
+              {cancelledNotes.map((n) => (
+                <div key={n.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+                  <div className="flex items-center gap-3">
+                    <span className="mono font-bold">Note #{n.id}</span>
+                    <StatusPill status={n.status} />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!wallet.address || busy !== null}
+                    onClick={() => simple("Refund note #" + n.id, "refund", { backer: wallet.address, note_id: n.id })}
+                    className="rounded-full border border-[#0d0e0d] px-4 py-1.5 text-[13px] font-semibold transition-colors hover:bg-[#0d0e0d] hover:text-[#d5f518] disabled:opacity-40"
+                  >
+                    Refund escrow
+                  </button>
+                </div>
+              ))}
+              {repayableNotes.length === 0 && cancelledNotes.length === 0 && (
+                <p className="py-4 text-[14px] text-[var(--grey)]">Loading notes from Stellar RPC...</p>
+              )}
             </div>
-            {!wallet.address && <p className="mt-3 text-[13px] text-[var(--muted)]">Connect Freighter to claim.</p>}
+
+            {done.length > 0 && (
+              <div className="mt-5 border-t border-[var(--hair)] pt-4">
+                <p className="mono text-[11px] uppercase tracking-[0.14em] text-[var(--muted)]">Submitted Transactions</p>
+                <ul className="mt-2 space-y-1.5 text-[13px]">
+                  {done.map((d) => (
+                    <li key={d.hash} className="flex items-center justify-between">
+                      <span className="font-medium">{d.label}</span>
+                      <a href={txUrl(d.hash)} target="_blank" rel="noreferrer" className="mono inline-flex items-center gap-1 text-[#116b45]">
+                        {short(d.hash, 8, 6)} <ArrowUpRight size={12} />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </div>
       </div>

@@ -1,29 +1,44 @@
 import type { Metadata } from "next";
-import { Familjen_Grotesk, Geist_Mono } from "next/font/google";
+import { Inter, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { WalletProvider } from "@/components/WalletProvider";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 
-const familjen = Familjen_Grotesk({ subsets: ["latin"], variable: "--font-familjen", display: "swap" });
-const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+  weight: ["400", "500", "600", "700", "800"],
+});
+
+const geistMono = Geist_Mono({
+  subsets: ["latin"],
+  variable: "--font-geist-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  title: "Accrua: sell a slice of your API revenue today",
+  title: "Accrua | Turn x402 API revenue into instant liquidity on Stellar",
   description:
-    "Accrua turns future x402 revenue of a paid API into a note on Stellar. Backers fund it, and the vault repays them from every paid call.",
+    "Institutional revenue-based financing for paid APIs. Raise USDC against future x402 call revenue with automatic on-chain Soroban vault splits.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={familjen.variable + " " + geistMono.variable}>
+    <html lang="en" className={inter.variable + " " + geistMono.variable}>
       <body>
-        <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden>
+        <svg width="0" height="0" style={{ position: "absolute", pointerEvents: "none" }} aria-hidden>
           <defs>
             <filter id="accrua-goo">
-              <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="blur" />
-              <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -8" result="goo" />
-              <feBlend in="SourceGraphic" in2="goo" />
+              <feGaussianBlur in="SourceGraphic" stdDeviation="6.5" result="blur" />
+              <feColorMatrix
+                in="blur"
+                mode="matrix"
+                values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8"
+                result="goo"
+              />
+              <feComposite in="SourceGraphic" in2="goo" operator="atop" />
             </filter>
           </defs>
         </svg>

@@ -68,57 +68,102 @@ export function ActivityView() {
   return (
     <div className="pb-24">
       <PageHead
-        eyebrow="Activity"
+        eyebrow="On-Chain Event Ledger"
         title="Every event,"
         accent="with its hash."
-        sub="Live contract events from Stellar RPC, plus the recorded testnet runs that took notes through funding, repayment, refunds and default."
+        sub="Live Soroban contract events streamed from Stellar Testnet RPC, plus verified transaction hashes from full lifecycle contract runs."
       />
+
       <div className="wrap mt-12">
         <div className="flex flex-wrap gap-2 pb-2">
           {["all", ...kinds].map((k) => (
-            <button key={k} onClick={() => setFilter(k)} className={"relative shrink-0 rounded-full px-4 py-2 text-[13px] font-medium capitalize " + (filter === k ? "text-white" : "bg-white text-[var(--grey)]")}>
-              {filter === k && <motion.span layoutId="act-filter" className="absolute inset-0 rounded-full bg-[#141218]" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
-              <span className="relative">{k.replaceAll("_", " ")}</span>
+            <button
+              key={k}
+              type="button"
+              onClick={() => setFilter(k)}
+              className={
+                "relative shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold capitalize transition-colors " +
+                (filter === k ? "text-white" : "border border-[var(--hair)] bg-white text-[var(--grey)] hover:text-[var(--ink)]")
+              }
+            >
+              {filter === k && (
+                <motion.span
+                  layoutId="act-filter"
+                  className="absolute inset-0 rounded-full bg-[#0f1110]"
+                  transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                />
+              )}
+              <span className="relative z-10">{k.replaceAll("_", " ")}</span>
             </button>
           ))}
         </div>
 
-        <div className="mt-4 overflow-hidden rounded-[26px] border border-[var(--hair)] bg-white">
-          <div className="hidden grid-cols-[1.3fr_1.4fr_0.6fr_1fr_1fr_1.2fr] gap-4 border-b border-[var(--hair)] px-6 py-3 text-[12px] text-[var(--muted)] md:grid">
-            <span>Time</span><span>Event</span><span>Note</span><span>Amount</span><span>Split</span><span>Transaction</span>
+        <div className="soft-card mt-5 overflow-hidden">
+          <div className="hidden grid-cols-[1.2fr_0.9fr_0.7fr_1fr_1.1fr_1fr] gap-3 border-b border-[var(--hair)] bg-[#f9faf7] px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)] md:grid">
+            <span>Event</span>
+            <span>Time</span>
+            <span>Note</span>
+            <span>Amount</span>
+            <span>Backers / Seller</span>
+            <span>Tx Hash</span>
           </div>
-          {rows.map((a, i) => (
-            <motion.div
-              key={a.txHash + a.kind + i}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: Math.min(i, 12) * 0.03 }}
-              className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-b border-[var(--hair)] px-5 py-4 text-[14px] last:border-0 md:grid-cols-[1.3fr_1.4fr_0.6fr_1fr_1fr_1.2fr] md:items-center md:gap-4 md:px-6"
-            >
-              <span className="text-[13px] text-[var(--grey)]">{when(a.at)}</span>
-              <span className="flex items-center gap-2 font-medium capitalize"><span className="h-2 w-2 rounded-full bg-[#6d4fd1]" />{a.kind.replaceAll("_", " ")}</span>
-              <span className="text-[var(--grey)]">{a.noteId ? "#" + a.noteId : ""}</span>
-              <span>{a.amount ? usdc(a.amount) + " USDC" : ""}</span>
-              <span className="text-[13px] text-[var(--grey)]">{a.toBackers !== null ? usdc(a.toBackers) + " / " + usdc(a.toSeller) : ""}</span>
-              <a href={txUrl(a.txHash)} target="_blank" rel="noreferrer" className="mono inline-flex items-center gap-1 text-[12.5px] text-[#6d4fd1]">{short(a.txHash, 8, 6)} <ArrowUpRight size={12} /></a>
-            </motion.div>
-          ))}
-          {!data && <p className="px-6 py-8 text-[14px] text-[var(--grey)]">Reading events from Stellar RPC...</p>}
-          {data && rows.length === 0 && <p className="px-6 py-8 text-[14px] text-[var(--grey)]">No events match this filter.</p>}
+
+          <div className="divide-y divide-[var(--hair)]">
+            {rows.map((a, i) => (
+              <motion.div
+                key={a.txHash + a.kind + i}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2 }}
+                className="grid grid-cols-1 gap-2 px-6 py-4 text-[14px] hover:bg-[#f9faf7] md:grid-cols-[1.2fr_0.9fr_0.7fr_1fr_1.1fr_1fr] md:items-center md:gap-3"
+              >
+                <span className="inline-flex items-center gap-2 font-semibold capitalize text-[var(--ink)]">
+                  <span className="h-2 w-2 rounded-full bg-[#10b981]" />
+                  {a.kind.replaceAll("_", " ")}
+                </span>
+                <span className="mono text-[12px] text-[var(--grey)]">{when(a.at)}</span>
+                <span className="mono text-[12.5px] font-medium">{a.noteId !== null ? "#" + a.noteId : "Vault"}</span>
+                <span className="tnum font-semibold">{a.amount ? "$" + usdc(a.amount) : ""}</span>
+                <span className="tnum text-[13px] text-[var(--grey)]">
+                  {a.toBackers !== null ? "$" + usdc(a.toBackers) + " / $" + usdc(a.toSeller) : ""}
+                </span>
+                <a
+                  href={txUrl(a.txHash)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mono inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#116b45] hover:underline"
+                >
+                  {short(a.txHash, 8, 6)} <ArrowUpRight size={12} />
+                </a>
+              </motion.div>
+            ))}
+            {!data && <p className="px-6 py-8 text-[14px] text-[var(--grey)]">Reading live events from Stellar Testnet RPC...</p>}
+            {data && rows.length === 0 && <p className="px-6 py-8 text-[14px] text-[var(--grey)]">No events match this filter.</p>}
+          </div>
         </div>
 
         <div className="mt-16">
-          <span className="eyebrow">Recorded testnet runs</span>
-          <h2 className="h-display mt-4 text-[34px] md:text-[46px]">Proof from the contract runs.</h2>
-          <div className="mt-8 grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
+          <span className="eyebrow">Recorded Testnet Runs</span>
+          <h2 className="h-display mt-4 text-[34px] md:text-[46px]">Proof from contract runs.</h2>
+          <div className="mt-8 grid gap-5 md:grid-cols-2">
             {PROOF.map((g) => (
               <div key={g.group} className="soft-card min-w-0 p-6">
-                <p className="text-[18px] font-semibold tracking-tight">{g.group}</p>
+                <p className="text-[18px] font-bold tracking-tight text-[var(--ink)]">{g.group}</p>
                 <ul className="mt-3 divide-y divide-[var(--hair)]">
                   {g.rows.map(([label, detail, hash]) => (
                     <li key={hash + label} className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]">
-                      <span className="min-w-0"><span className="block truncate">{label}</span>{detail && <span className="block text-[12px] text-[var(--muted)]">{detail}</span>}</span>
-                      <a href={txUrl(hash)} target="_blank" rel="noreferrer" className="mono shrink-0 inline-flex items-center gap-1 text-[12px] text-[#6d4fd1]">{short(hash, 6, 4)} <ArrowUpRight size={11} /></a>
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium text-[var(--ink)]">{label}</span>
+                        {detail && <span className="block text-[12px] text-[var(--muted)]">{detail}</span>}
+                      </span>
+                      <a
+                        href={txUrl(hash)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mono inline-flex shrink-0 items-center gap-1 text-[12px] font-semibold text-[#116b45] hover:underline"
+                      >
+                        {short(hash, 6, 4)} <ArrowUpRight size={11} />
+                      </a>
                     </li>
                   ))}
                 </ul>

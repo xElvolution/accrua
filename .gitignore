@@ -4,3 +4,5 @@ target/
 secrets/
 node_modules/
 .next/
+screenshots/
+ref-reel-*.mp4

@@ -329,7 +329,7 @@ export function AppOnboarding() {
                 <button
                   type="button"
                   onClick={finish}
-                  className="btn-lime h-10 px-6 text-[13.5px]"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#d5f518] px-6 text-[13.5px] font-semibold text-[#0d0e0d] transition-colors hover:bg-[#c5e800] active:scale-[0.98]"
                 >
                   <span className="inline-flex items-center gap-2">
                     Enter Dashboard <ArrowRight size={15} />

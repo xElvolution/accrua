@@ -12,7 +12,7 @@ const PERSPECTIVES = [
     quote:
       "Raise upfront USDC against your paid x402 endpoints without giving up equity, signing personal guarantees, or chasing monthly invoices.",
     meta: "INSTANT ADVANCE ON FILL · 80% OPERATING CASHFLOW RETAINED",
-    href: "/notes",
+    href: "/app/notes",
     cta: "Issue a revenue note",
   },
   {
@@ -21,7 +21,7 @@ const PERSPECTIVES = [
     quote:
       "Underwrite real on-chain API cashflow with verifiable payer diversity, deterministic waterfall splits, and instant pro-rata USDC claims.",
     meta: "FIXED 1.20X REPAYMENT CAP · +30% DELINQUENCY PROTECTION",
-    href: "/vaults",
+    href: "/app/vaults",
     cta: "Explore live vaults",
   },
   {
@@ -30,7 +30,7 @@ const PERSPECTIVES = [
     quote:
       "Pay per request using standard HTTP 402 headers on Stellar. Sub-cent fees, 5-second finality, and zero API key provisioning.",
     meta: "STANDARD HTTP 402 · STELLAR USDC SETTLEMENT",
-    href: "/simulator",
+    href: "/app/simulator",
     cta: "Run a live paid call",
   },
 ];
@@ -167,16 +167,16 @@ export function CtaIsland() {
 
             <div className="mt-9 flex flex-wrap items-center justify-center gap-6">
               <div className="btn-group btn-group-dark">
-                <Link href="/simulator" className="btn-lime btn-lime-on-dark">
+                <Link href="/app/simulator" className="btn-lime btn-lime-on-dark">
                   <span>Run paid API call</span>
                 </Link>
-                <Link href="/simulator" aria-label="Run paid API call" className="btn-round">
+                <Link href="/app/simulator" aria-label="Run paid API call" className="btn-round">
                   <ArrowUpRight size={18} />
                 </Link>
               </div>
 
               <Link
-                href="/notes"
+                href="/app/notes"
                 className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-white transition-colors hover:text-[#d5f518]"
               >
                 Open or fund a note <ArrowUpRight size={15} />

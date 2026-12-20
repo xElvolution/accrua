@@ -1,7 +1,2 @@
-import { VaultsView } from "@/components/vaults/VaultsView";
-
-export const metadata = { title: "Live vaults | Accrua" };
-
-export default function VaultsPage() {
-  return <VaultsView />;
-}
+import { redirect } from "next/navigation";
+export default function LegacyVaultsRedirect() { redirect("/app/vaults"); }

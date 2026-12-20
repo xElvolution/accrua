@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { motion } from "motion/react";
 import { ArrowUpRight, Layers, Terminal } from "lucide-react";
 import { useOverview } from "../useOverview";
 import { short, usdc } from "@/lib/types";
@@ -12,20 +11,24 @@ export function LiveSnapshot() {
     ? vault.notes.find((n) => n.id === vault.activeNote) ?? null
     : null;
 
+  const progressPct = activeNote ? Math.min(100, Math.max(4, Math.round(activeNote.progressBps / 100))) : 6;
+  const takePct = activeNote ? Math.round(activeNote.takeRateBps / 100) : 20;
+  const sellerPct = 100 - takePct;
+
   const stats = [
     {
       label: "Lifetime x402 Routed",
-      value: vault ? "$" + usdc(vault.stats.lifetimeRevenue) : "$5,902.00",
+      value: vault ? "$" + usdc(vault.stats.lifetimeRevenue) : "$6,188.00",
       sub: "USDC settled on Testnet",
     },
     {
       label: "Paid API Calls Split",
-      value: vault ? String(vault.stats.lifetimePayments) : "14",
+      value: vault ? String(vault.stats.lifetimePayments) : "17",
       sub: "Deterministic vault syncs",
     },
     {
       label: "Backer Payouts",
-      value: vault ? "$" + usdc(vault.stats.lifetimeToBackers) : "$1,248.40",
+      value: vault ? "$" + usdc(vault.stats.lifetimeToBackers) : "$1,239.40",
       sub: "Claimable pro-rata",
     },
     {
@@ -36,16 +39,16 @@ export function LiveSnapshot() {
   ];
 
   return (
-    <section className="py-20 md:py-28">
+    <section className="py-16 md:py-24">
       <div className="wrap">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {stats.map((s) => (
             <div
               key={s.label}
-              className="rounded-2xl border border-[var(--hair)] bg-white px-5 py-4 shadow-[0_6px_24px_rgba(10,18,14,0.03)]"
+              className="surface-card rounded-2xl border border-[var(--hair)] bg-[var(--surface)] px-5 py-4 shadow-[0_6px_24px_rgba(10,18,14,0.03)]"
             >
               <p className="mono text-[10.5px] uppercase tracking-[0.14em] text-[var(--muted)]">{s.label}</p>
-              <p className="tnum mt-2 text-[26px] font-bold tracking-tight text-[var(--ink)] md:text-[30px]">
+              <p className="tnum mt-2 text-[24px] font-bold tracking-tight text-[var(--ink)] md:text-[28px]">
                 {s.value}
               </p>
               <p className="mt-1 text-[12px] text-[var(--grey)]">{s.sub}</p>
@@ -56,7 +59,7 @@ export function LiveSnapshot() {
         <div className="mt-20 grid gap-6 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-7">
             <span className="eyebrow">Live Infrastructure</span>
-            <h2 className="h-display mt-4 text-[38px] sm:text-[48px] md:text-[58px]">
+            <h2 className="h-display mt-4 text-[38px] sm:text-[48px] md:text-[56px]">
               Real revenue notes.
               <br />
               <span className="text-[var(--grey)]">Real on-chain settlement.</span>
@@ -69,15 +72,20 @@ export function LiveSnapshot() {
 
         <div className="mt-10 grid gap-6 lg:grid-cols-2">
           <Link
-            href="/simulator"
-            className="group relative flex min-h-[370px] flex-col justify-between overflow-hidden rounded-[30px] border border-[var(--hair)] bg-white p-7 shadow-[0_20px_60px_rgba(10,18,14,0.06)] transition-transform duration-300 hover:-translate-y-1 md:p-9"
+            href="/app/simulator"
+            className="group flex flex-col justify-between rounded-[28px] border border-[var(--hair)] bg-[var(--surface)] p-7 shadow-[0_18px_50px_rgba(10,18,14,0.055)] transition-all duration-300 hover:-translate-y-1 md:p-8"
           >
-            <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-[#d5f518]/25 blur-3xl transition-opacity duration-500 group-hover:opacity-100" />
-            <div className="relative z-10">
-              <span className="mono inline-flex items-center gap-1.5 rounded-full bg-[#f4f5f2] px-3 py-1 text-[11px] font-medium text-[#116b45]">
-                <Terminal size={12} /> X402 GATEWAY
-              </span>
-              <h3 className="mt-4 text-[26px] font-bold tracking-tight md:text-[30px]">
+            <div>
+              <div className="flex items-start justify-between gap-4">
+                <span className="mono inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--emerald-text)]">
+                  <Terminal size={12} /> X402 GATEWAY
+                </span>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0d0e0d] text-white transition-all duration-300 group-hover:rotate-45 group-hover:bg-[#d5f518] group-hover:text-[#0d0e0d]">
+                  <ArrowUpRight size={19} />
+                </span>
+              </div>
+
+              <h3 className="mt-4 text-[25px] font-bold tracking-tight text-[var(--ink)] md:text-[28px]">
                 Run a live paid API call
               </h3>
               <p className="mt-2 max-w-md text-[14.5px] leading-relaxed text-[var(--grey)]">
@@ -85,42 +93,43 @@ export function LiveSnapshot() {
               </p>
             </div>
 
-            <div className="relative mt-8 flex items-end justify-between gap-4">
-              <div className="relative h-[138px] w-full max-w-[360px]">
-                <motion.div className="absolute bottom-0 left-0 w-[86%] rounded-2xl border border-white/10 bg-[#0f1110] p-4 text-white shadow-xl transition-transform duration-500 group-hover:-rotate-2 group-hover:-translate-y-2">
-                  <div className="mono flex items-center justify-between text-[10.5px] text-[#8b9890]">
-                    <span>GET /api/x402/market-brief</span>
-                    <span className="text-[#d5f518]">402 -&gt; 200</span>
-                  </div>
-                  <div className="mt-3 flex items-center justify-between">
-                    <span className="text-[13px] font-semibold">1.00 USDC Settled</span>
-                    <span className="mono rounded bg-[#10b981]/20 px-2 py-0.5 text-[10.5px] text-[#6ee7b7]">
-                      0.20 / 0.80 split
-                    </span>
-                  </div>
-                </motion.div>
-                <motion.div className="absolute bottom-3 right-0 w-[56%] rounded-2xl border border-[#d5f518]/40 bg-[#171b19] p-3.5 text-white shadow-2xl transition-transform duration-500 group-hover:translate-x-2 group-hover:rotate-3 group-hover:-translate-y-3">
-                  <p className="mono text-[9.5px] uppercase text-[#d5f518]">Soroban sync()</p>
-                  <p className="tnum mt-1 text-[16px] font-bold">Confirmed</p>
-                </motion.div>
+            <div className="mt-7 overflow-hidden rounded-2xl border border-white/10 bg-[#0b1210] p-4 text-white">
+              <div className="divide-y divide-white/10">
+                <div className="flex items-center justify-between gap-3 py-2.5 first:pt-0.5">
+                  <span className="mono truncate text-[12px] text-[#d5ded9]">GET /api/x402/market-brief</span>
+                  <span className="mono shrink-0 rounded-md bg-[#f59e0b]/20 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#fcd34d]">
+                    402 CHALLENGE
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="text-[12.5px] text-[#9fb0a8]">Stellar Facilitator Settlement</span>
+                  <span className="mono shrink-0 text-[12px] font-semibold text-white">1.00 USDC</span>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-2.5 last:pb-0.5">
+                  <span className="mono text-[12px] text-[#d5ded9]">Soroban sync() Confirmed</span>
+                  <span className="mono shrink-0 rounded-md bg-[#10b981]/20 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#6ee7b7]">
+                    200 OK &middot; 5.1s
+                  </span>
+                </div>
               </div>
-
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#0d0e0d] text-white transition-all duration-300 group-hover:rotate-45 group-hover:bg-[#d5f518] group-hover:text-[#0d0e0d]">
-                <ArrowUpRight size={20} />
-              </span>
             </div>
           </Link>
 
           <Link
-            href="/vaults"
-            className="group relative flex min-h-[370px] flex-col justify-between overflow-hidden rounded-[30px] border border-[var(--hair)] bg-white p-7 shadow-[0_20px_60px_rgba(10,18,14,0.06)] transition-transform duration-300 hover:-translate-y-1 md:p-9"
+            href="/app/vaults"
+            className="group flex flex-col justify-between rounded-[28px] border border-[var(--hair)] bg-[var(--surface)] p-7 shadow-[0_18px_50px_rgba(10,18,14,0.055)] transition-all duration-300 hover:-translate-y-1 md:p-8"
           >
-            <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-[#10b981]/20 blur-3xl transition-opacity duration-500 group-hover:opacity-100" />
-            <div className="relative z-10">
-              <span className="mono inline-flex items-center gap-1.5 rounded-full bg-[#f4f5f2] px-3 py-1 text-[11px] font-medium text-[#116b45]">
-                <Layers size={12} /> SOROBAN VAULTS
-              </span>
-              <h3 className="mt-4 text-[26px] font-bold tracking-tight md:text-[30px]">
+            <div>
+              <div className="flex items-start justify-between gap-4">
+                <span className="mono inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--emerald-text)]">
+                  <Layers size={12} /> SOROBAN VAULTS
+                </span>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0d0e0d] text-white transition-all duration-300 group-hover:rotate-45 group-hover:bg-[#d5f518] group-hover:text-[#0d0e0d]">
+                  <ArrowUpRight size={19} />
+                </span>
+              </div>
+
+              <h3 className="mt-4 text-[25px] font-bold tracking-tight text-[var(--ink)] md:text-[28px]">
                 Inspect live revenue vaults
               </h3>
               <p className="mt-2 max-w-md text-[14.5px] leading-relaxed text-[var(--grey)]">
@@ -128,35 +137,47 @@ export function LiveSnapshot() {
               </p>
             </div>
 
-            <div className="relative mt-8 flex items-end justify-between gap-4">
-              <div className="relative h-[138px] w-full max-w-[360px]">
-                <div className="absolute bottom-0 left-0 w-[86%] rounded-2xl border border-[#e2e5de] bg-[#f9faf7] p-4 shadow-lg transition-transform duration-500 group-hover:-rotate-2 group-hover:-translate-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="mono text-[10.5px] font-semibold text-[#116b45]">
-                      ACTIVE NOTE #{activeNote?.id ?? 4}
-                    </span>
-                    <span className="mono text-[10.5px] text-[#6e746f]">
-                      {activeNote ? activeNote.status : "Repaying"}
-                    </span>
-                  </div>
-                  <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#e2e5de]">
-                    <div className="h-full w-[38%] rounded-full bg-[#07382b]" />
-                  </div>
-                  <p className="mono mt-2.5 text-[11px] text-[#575c58]">
-                    {activeNote ? usdc(activeNote.repaid) + " / " + usdc(activeNote.repayCap) + " USDC repaid" : "On-chain escrow active"}
-                  </p>
+            <div className="mt-7 rounded-2xl border border-[var(--hair)] bg-[var(--surface-soft)] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="mono text-[11.5px] font-bold text-[var(--ink)]">
+                  ACTIVE NOTE #{activeNote?.id ?? 4}
+                </span>
+                <span className="mono rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#065f46]">
+                  {vault ? vault.stats.notesRepaid + " / " + vault.stats.notesOpened : "1 / 4"} NOTES REPAID
+                </span>
+              </div>
+
+              <div className="mt-3.5">
+                <div className="flex items-center justify-between text-[12px]">
+                  <span className="mono font-medium text-[var(--grey)]">
+                    {activeNote
+                      ? usdc(activeNote.repaid) + " / " + usdc(activeNote.repayCap) + " USDC repaid"
+                      : "1.40 / 240.00 USDC repaid"}
+                  </span>
+                  <span className="mono font-semibold text-[var(--emerald-text)]">{progressPct}%</span>
                 </div>
-                <div className="absolute bottom-3 right-0 w-[52%] rounded-2xl bg-[#07382b] p-3.5 text-white shadow-2xl transition-transform duration-500 group-hover:translate-x-2 group-hover:rotate-3 group-hover:-translate-y-3">
-                  <p className="mono text-[9.5px] uppercase text-[#b8ebd0]">Notes Repaid</p>
-                  <p className="tnum mt-1 text-[16px] font-bold text-[#d5f518]">
-                    {vault ? vault.stats.notesRepaid + " / " + vault.stats.notesOpened : "1 / 4"}
-                  </p>
+                <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--chip)]">
+                  <div
+                    className="h-full rounded-full bg-[#10b981] transition-all duration-500"
+                    style={{ width: progressPct + "%" }}
+                  />
                 </div>
               </div>
 
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#0d0e0d] text-white transition-all duration-300 group-hover:rotate-45 group-hover:bg-[#d5f518] group-hover:text-[#0d0e0d]">
-                <ArrowUpRight size={20} />
-              </span>
+              <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[var(--hair)] pt-3 text-center">
+                <div>
+                  <p className="mono text-[10px] uppercase text-[var(--muted)]">Take Rate</p>
+                  <p className="tnum mt-0.5 text-[12.5px] font-bold text-[var(--ink)]">{takePct}%</p>
+                </div>
+                <div>
+                  <p className="mono text-[10px] uppercase text-[var(--muted)]">Seller Split</p>
+                  <p className="tnum mt-0.5 text-[12.5px] font-bold text-[var(--ink)]">{sellerPct}%</p>
+                </div>
+                <div>
+                  <p className="mono text-[10px] uppercase text-[var(--muted)]">Audit</p>
+                  <p className="mt-0.5 text-[12.5px] font-bold text-[var(--emerald-text)]">Verified</p>
+                </div>
+              </div>
             </div>
           </Link>
         </div>

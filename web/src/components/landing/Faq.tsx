@@ -37,7 +37,7 @@ export function Faq() {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
 
   return (
-    <section className="py-20 md:py-28">
+    <section id="faq" className="py-20 md:py-28">
       <div className="wrap grid gap-12 lg:grid-cols-12">
         <div className="lg:col-span-4 lg:sticky lg:top-28 lg:self-start">
           <span className="eyebrow">Protocol Mechanics</span>
@@ -48,10 +48,10 @@ export function Faq() {
             Every rule below is enforced in Rust on Stellar Soroban, not in a spreadsheet or custodian policy.
           </p>
           <div className="btn-group mt-7">
-            <Link href="/simulator" className="btn-lime">
+            <Link href="/app/simulator" className="btn-lime">
               <span>Test live on Testnet</span>
             </Link>
-            <Link href="/simulator" aria-label="Test live on Testnet" className="btn-round">
+            <Link href="/app/simulator" aria-label="Test live on Testnet" className="btn-round">
               <ArrowUpRight size={17} />
             </Link>
           </div>

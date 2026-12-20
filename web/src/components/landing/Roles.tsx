@@ -11,7 +11,7 @@ const MECHANISMS = [
     sub: "Upfront USDC capital",
     desc: "API sellers open a fixed-cap revenue note with a custom raise target, repayment multiple, and take rate. Zero equity dilution.",
     chips: ["1.20x Cap", "20% Take Rate", "Non-Dilutive"],
-    href: "/notes",
+    href: "/app/notes",
     preview: { tag: "NOTE TERMS", headline: "$500 -> $600 Cap", metric: "20% revenue slice", accent: "Instant advance on fill" },
   },
   {
@@ -20,7 +20,7 @@ const MECHANISMS = [
     sub: "Machine-native monetization",
     desc: "Clients and AI agents hit your endpoint, receive a standard HTTP 402 challenge, and pay in USDC with zero invoicing friction.",
     chips: ["x402 Standard", "AI Agent Ready", "5s Finality"],
-    href: "/simulator",
+    href: "/app/simulator",
     preview: { tag: "HTTP 402", headline: "GET /market-brief", metric: "1.00 USDC exact", accent: "Facilitator settled" },
   },
   {
@@ -29,7 +29,7 @@ const MECHANISMS = [
     sub: "Deterministic Soroban sync",
     desc: "Incoming USDC lands directly in the seller's Soroban vault. Every sync splits the take rate to backers and routes the rest to the seller.",
     chips: ["Soroban Smart Contract", "Atomic Split", "Zero Custody"],
-    href: "/vaults",
+    href: "/app/vaults",
     preview: { tag: "WATERFALL", headline: "0.20 / 0.80 USDC", metric: "Permissionless sync()", accent: "On-chain accounting" },
   },
   {
@@ -38,7 +38,7 @@ const MECHANISMS = [
     sub: "Transferable note shares",
     desc: "Backers receive proportional shares of the revenue stream, can transfer positions on-chain, and claim accrued USDC at any ledger.",
     chips: ["Pro-Rata Yield", "Transferable Shares", "Instant Claim"],
-    href: "/notes",
+    href: "/app/notes",
     preview: { tag: "BACKER POOL", headline: "100% Pro-Rata", metric: "Claim anytime", accent: "No lockup after accrual" },
   },
   {
@@ -47,7 +47,7 @@ const MECHANISMS = [
     sub: "Protocol-enforced protection",
     desc: "If a note passes its term unpaid, anyone can flag delinquency to step up the backer share by +30% while keeping 20% for seller operations.",
     chips: ["+30% Step-Up", "20% Seller Floor", "Wash-Trade Metrics"],
-    href: "/activity",
+    href: "/app/activity",
     preview: { tag: "RISK ENGINE", headline: "+30% Step-Up Rule", metric: "20% seller floor", accent: "Self-paid tracking" },
   },
 ];
@@ -61,6 +61,7 @@ export function Roles() {
 
   return (
     <section
+      id="protocol"
       className="relative py-20 md:py-28"
       onMouseMove={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();

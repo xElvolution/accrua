@@ -166,10 +166,10 @@ export function Footer() {
             <p className="mono text-[11px] uppercase tracking-[0.16em] text-[#758079]">Protocol</p>
             <ul className="mt-4 space-y-2.5 text-[14px] text-[#c7d1cb]">
               <li><Link href="/" className="transition-colors hover:text-[#d5f518]">Overview</Link></li>
-              <li><Link href="/vaults" className="transition-colors hover:text-[#d5f518]">Live Vaults</Link></li>
-              <li><Link href="/simulator" className="transition-colors hover:text-[#d5f518]">x402 Simulator</Link></li>
-              <li><Link href="/notes" className="transition-colors hover:text-[#d5f518]">Issue &amp; Fund</Link></li>
-              <li><Link href="/activity" className="transition-colors hover:text-[#d5f518]">Event Ledger</Link></li>
+              <li><Link href="/app/vaults" className="transition-colors hover:text-[#d5f518]">Live Vaults</Link></li>
+              <li><Link href="/app/simulator" className="transition-colors hover:text-[#d5f518]">x402 Simulator</Link></li>
+              <li><Link href="/app/notes" className="transition-colors hover:text-[#d5f518]">Issue &amp; Fund</Link></li>
+              <li><Link href="/app/activity" className="transition-colors hover:text-[#d5f518]">Event Ledger</Link></li>
             </ul>
           </div>
 
@@ -215,10 +215,10 @@ export function Footer() {
               Trigger a live HTTP 402 paid call and watch the Soroban vault split USDC in real time.
             </p>
             <div className="btn-group btn-group-dark mt-5">
-              <Link href="/simulator" className="btn-lime btn-lime-on-dark h-[42px] px-5 text-[13.5px]">
+              <Link href="/app/simulator" className="btn-lime btn-lime-on-dark h-[42px] px-5 text-[13.5px]">
                 <span>Run x402 call</span>
               </Link>
-              <Link href="/simulator" aria-label="Run x402 call" className="btn-round h-[42px] w-[42px]">
+              <Link href="/app/simulator" aria-label="Run x402 call" className="btn-round h-[42px] w-[42px]">
                 <ArrowUpRight size={16} />
               </Link>
             </div>

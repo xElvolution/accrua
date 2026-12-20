@@ -63,3 +63,31 @@ stellar contract invoke --id <FACTORY_ID> --source-account seller --network test
 ```
 
 No secrets are stored in this repo.
+
+
+## Web app and x402 gateway
+
+The app lives in `web/` (Next.js 16, React 19, Tailwind 4). It reads the factory and seller vault from Stellar testnet RPC, signs note actions with Freighter, and runs a real x402 paid endpoint whose revenue lands in the seller vault.
+
+Pages:
+
+- `/` landing page with live testnet figures
+- `/vaults` live vault and note state: active notes, funded principal, repayment cap, revenue share, paid so far, repayment progress, delinquency status, Stellar Expert links
+- `/simulator` live x402 flow: HTTP 402, Stellar USDC settlement to the vault, vault sync split between backers and seller, tx hashes and repayment meter
+- `/notes` seller opens a note, backer buys shares, claim and refund, all signed in Freighter, with testnet funding steps
+- `/activity` live contract events plus the recorded testnet runs
+
+Server env (never committed), for the simulator only:
+
+- `ACCRUA_PAYER_1_SECRET`, `ACCRUA_PAYER_2_SECRET`: testnet payer keys that sign x402 payments
+- `ACCRUA_DEPLOYER_SECRET`: key that submits the permissionless vault sync
+
+Run locally:
+
+```
+cd web
+npm install
+npm run build
+cp -r .next/static .next/standalone/.next/static
+PORT=4124 HOSTNAME=0.0.0.0 node .next/standalone/server.js
+```

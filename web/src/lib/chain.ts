@@ -1,0 +1,331 @@
+import "server-only";
+import { contract, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import {
+  FACTORY_ID,
+  NETWORK_PASSPHRASE,
+  RPC_URL,
+  USDC_SAC_ID,
+  VAULT_ID,
+} from "./config";
+
+export type NoteStatusName =
+  | "Funding"
+  | "Repaying"
+  | "Repaid"
+  | "Cancelled"
+  | "Expired"
+  | "Delinquent"
+  | "Defaulted";
+
+const STATUS: NoteStatusName[] = [
+  "Funding",
+  "Repaying",
+  "Repaid",
+  "Cancelled",
+  "Expired",
+  "Delinquent",
+  "Defaulted",
+];
+
+export interface NoteView {
+  vault: string;
+  id: number;
+  status: NoteStatusName;
+  raiseTarget: string;
+  raised: string;
+  capBps: number;
+  repayCap: string;
+  repaid: string;
+  takeRateBps: number;
+  fundingDeadline: number;
+  termSecs: number;
+  openedAt: number;
+  filledAt: number;
+  closedAt: number;
+  backerCount: number;
+  totalShares: string;
+  revenueTotal: string;
+  paymentCount: number;
+  distinctPayers: number;
+  topPayerAmount: string;
+  topPayerShareBps: number;
+  directRevenue: string;
+  selfPaidRevenue: string;
+  secondsSinceLastPayment: number;
+  termEndsAt: number;
+  progressBps: number;
+}
+
+export interface VaultView {
+  id: string;
+  seller: string;
+  asset: string;
+  noteCount: number;
+  activeNote: number | null;
+  vaultBalance: string;
+  stats: {
+    notesOpened: number;
+    notesRepaid: number;
+    notesDefaulted: number;
+    lifetimeRevenue: string;
+    lifetimePayments: number;
+    lifetimeToSeller: string;
+    lifetimeToBackers: string;
+  };
+  notes: NoteView[];
+}
+
+export interface ActivityItem {
+  txHash: string;
+  ledger: number;
+  at: string;
+  vault: string;
+  kind: string;
+  noteId: number | null;
+  actor: string | null;
+  amount: string | null;
+  toBackers: string | null;
+  toSeller: string | null;
+  repaid: string | null;
+}
+
+export interface OverviewData {
+  factory: { id: string; vaultCount: number; vaults: string[] };
+  vaults: VaultView[];
+  activity: ActivityItem[];
+  ledger: number;
+  fetchedAt: number;
+}
+
+const clients = new Map<string, Promise<contract.Client>>();
+
+export function getClient(contractId: string) {
+  let c = clients.get(contractId);
+  if (!c) {
+    c = contract.Client.from({
+      contractId,
+      networkPassphrase: NETWORK_PASSPHRASE,
+      rpcUrl: RPC_URL,
+    });
+    clients.set(contractId, c);
+  }
+  return c;
+}
+
+const s = (v: unknown) => (typeof v === "bigint" ? v.toString() : String(v ?? "0"));
+const n = (v: unknown) => (typeof v === "bigint" ? Number(v) : Number(v ?? 0));
+
+function unwrap<T>(r: unknown): T {
+  if (r && typeof r === "object" && "value" in (r as Record<string, unknown>) && "isOk" in (r as object)) {
+    return (r as { value: T }).value;
+  }
+  return r as T;
+}
+
+async function read<T>(contractId: string, method: string, args?: Record<string, unknown>): Promise<T> {
+  const c = await getClient(contractId);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const tx = await (c as any)[method](args ?? {});
+  return tx.result as T;
+}
+
+export async function readNote(vault: string, id: number): Promise<NoteView> {
+  const raw = unwrap<Record<string, unknown>>(await read(vault, "get_note", { note_id: id }));
+  let t: Record<string, unknown> = {};
+  try {
+    t = unwrap<Record<string, unknown>>(await read(vault, "transparency", { note_id: id }));
+  } catch {
+    t = {};
+  }
+  const repayCap = BigInt(s(raw.repay_cap));
+  const repaid = BigInt(s(raw.repaid));
+  const progressBps = repayCap > 0n ? Number((repaid * 10000n) / repayCap) : 0;
+  return {
+    vault,
+    id: n(raw.id),
+    status: STATUS[n(raw.status)] ?? "Funding",
+    raiseTarget: s(raw.raise_target),
+    raised: s(raw.raised),
+    capBps: n(raw.cap_bps),
+    repayCap: repayCap.toString(),
+    repaid: repaid.toString(),
+    takeRateBps: n(raw.take_rate_bps),
+    fundingDeadline: n(raw.funding_deadline),
+    termSecs: n(raw.term_secs),
+    openedAt: n(raw.opened_at),
+    filledAt: n(raw.filled_at),
+    closedAt: n(raw.closed_at),
+    backerCount: n(raw.backer_count),
+    totalShares: s(raw.total_shares),
+    revenueTotal: s(raw.revenue_total),
+    paymentCount: n(raw.payment_count),
+    distinctPayers: n(raw.distinct_payers),
+    topPayerAmount: s(raw.top_payer_amount),
+    topPayerShareBps: n(t.top_payer_share_bps),
+    directRevenue: s(raw.direct_revenue),
+    selfPaidRevenue: s(raw.self_paid_revenue),
+    secondsSinceLastPayment: n(t.seconds_since_last_payment),
+    termEndsAt: n(t.term_ends_at),
+    progressBps,
+  };
+}
+
+export async function readVault(vault: string): Promise<VaultView> {
+  const [config, noteCount, activeNote, stats, balance] = await Promise.all([
+    read<Record<string, unknown>>(vault, "config"),
+    read<number>(vault, "note_count"),
+    read<number | null>(vault, "active_note"),
+    read<Record<string, unknown>>(vault, "seller_stats"),
+    read<bigint>(vault, "vault_balance"),
+  ]);
+  const count = n(noteCount);
+  const notes = await Promise.all(
+    Array.from({ length: count }, (_, i) => readNote(vault, i + 1)),
+  );
+  return {
+    id: vault,
+    seller: String(config.seller),
+    asset: String(config.asset),
+    noteCount: count,
+    activeNote: activeNote === null || activeNote === undefined ? null : n(activeNote),
+    vaultBalance: s(balance),
+    stats: {
+      notesOpened: n(stats.notes_opened),
+      notesRepaid: n(stats.notes_repaid),
+      notesDefaulted: n(stats.notes_defaulted),
+      lifetimeRevenue: s(stats.lifetime_revenue),
+      lifetimePayments: n(stats.lifetime_payments),
+      lifetimeToSeller: s(stats.lifetime_to_seller),
+      lifetimeToBackers: s(stats.lifetime_to_backers),
+    },
+    notes: notes.reverse(),
+  };
+}
+
+export async function listVaults(): Promise<string[]> {
+  const count = n(await read<number>(FACTORY_ID, "vault_count"));
+  const vaults: string[] = [];
+  for (let i = 0; i < count; i++) {
+    vaults.push(unwrap<string>(await read(FACTORY_ID, "vault_at", { index: i })));
+  }
+  if (!vaults.includes(VAULT_ID)) vaults.unshift(VAULT_ID);
+  return vaults;
+}
+
+const EVENT_START_LEDGER = Number(process.env.EVENT_START_LEDGER ?? 6355800);
+
+function topicName(t: xdr.ScVal): string | null {
+  try {
+    const v = scValToNative(t);
+    return typeof v === "string" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function readActivity(vaults: string[], limit = 60): Promise<ActivityItem[]> {
+  const server = new rpc.Server(RPC_URL);
+  const health = await server.getHealth();
+  const start = Math.max(EVENT_START_LEDGER, health.oldestLedger + 1);
+  const items: ActivityItem[] = [];
+  for (const vault of vaults) {
+    let cursor: string | undefined;
+    for (let page = 0; page < 10; page++) {
+      const req = cursor
+        ? { cursor, filters: [{ type: "contract" as const, contractIds: [vault] }], limit: 200 }
+        : { startLedger: start, filters: [{ type: "contract" as const, contractIds: [vault] }], limit: 200 };
+      const res = await server.getEvents(req);
+      for (const e of res.events) {
+        const topics = e.topic.map(topicName);
+        const kind = topics[0] ?? "event";
+        let data: unknown = null;
+        try {
+          data = scValToNative(e.value);
+        } catch {
+          data = null;
+        }
+        const d = (data && typeof data === "object" ? data : {}) as Record<string, unknown>;
+        const noteFromTopic = e.topic.length > 1 ? safeNum(e.topic[1]) : null;
+        items.push({
+          txHash: e.txHash,
+          ledger: e.ledger,
+          at: e.ledgerClosedAt,
+          vault,
+          kind,
+          noteId: noteFromTopic ?? (d.note_id !== undefined ? n(d.note_id) : null),
+          actor: pickActor(topics, d),
+          amount: pickAmount(kind, d),
+          toBackers: d.to_backers !== undefined ? s(d.to_backers) : null,
+          toSeller: d.to_seller !== undefined ? s(d.to_seller) : null,
+          repaid: d.repaid !== undefined ? s(d.repaid) : null,
+        });
+      }
+      if (res.events.length < 200) break;
+      cursor = res.cursor;
+      if (!cursor) break;
+    }
+  }
+  items.sort((a, b) => b.ledger - a.ledger || 0);
+  return items.slice(0, limit);
+}
+
+function safeNum(t: xdr.ScVal): number | null {
+  try {
+    const v = scValToNative(t);
+    if (typeof v === "number") return v;
+    if (typeof v === "bigint") return Number(v);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function pickActor(topics: (string | null)[], d: Record<string, unknown>): string | null {
+  for (const k of ["payer", "backer", "seller", "from"]) {
+    if (typeof d[k] === "string") return d[k] as string;
+  }
+  void topics;
+  return null;
+}
+
+function pickAmount(kind: string, d: Record<string, unknown>): string | null {
+  if (d.amount !== undefined) return s(d.amount);
+  if (kind === "note_filled" && d.advance !== undefined) return s(d.advance);
+  if (d.raise_target !== undefined) return s(d.raise_target);
+  if (d.raised !== undefined) return s(d.raised);
+  if (d.shares !== undefined) return s(d.shares);
+  if (d.repaid !== undefined) return s(d.repaid);
+  return null;
+}
+
+export async function tokenBalance(holder: string): Promise<string> {
+  const c = await getClient(USDC_SAC_ID);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const tx = await (c as any).balance({ id: holder });
+  return s(tx.result);
+}
+
+let cache: { at: number; data: OverviewData } | null = null;
+
+export async function readOverview(maxAgeMs = 4000): Promise<OverviewData> {
+  if (cache && Date.now() - cache.at < maxAgeMs) return cache.data;
+  const vaults = await listVaults();
+  const [views, activity, latest] = await Promise.all([
+    Promise.all(vaults.map(readVault)),
+    readActivity(vaults),
+    new rpc.Server(RPC_URL).getLatestLedger(),
+  ]);
+  const data: OverviewData = {
+    factory: { id: FACTORY_ID, vaultCount: vaults.length, vaults },
+    vaults: views,
+    activity,
+    ledger: latest.sequence,
+    fetchedAt: Date.now(),
+  };
+  cache = { at: Date.now(), data };
+  return data;
+}
+
+export function clearOverviewCache() {
+  cache = null;
+}

@@ -6,28 +6,31 @@ import { LogoMark } from "../Logo";
 const COLUMNS = [0, 1, 2, 3, 4];
 
 export function OpeningStage() {
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(true);
   const [phase, setPhase] = useState<"mark" | "wipe" | "done">("mark");
 
   useEffect(() => {
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReduced) return;
-
     const params = new URLSearchParams(window.location.search);
     const forceIntro = params.get("intro") === "1";
     const seen = sessionStorage.getItem("accrua_intro_seen");
 
+    if (prefersReduced || (seen && !forceIntro)) {
+      setVisible(false);
+      setPhase("done");
+    }
+
     function startSequence() {
       setVisible(true);
       setPhase("mark");
-      const t1 = window.setTimeout(() => setPhase("wipe"), 720);
+      const t1 = window.setTimeout(() => setPhase("wipe"), 850);
       const t2 = window.setTimeout(() => {
         setPhase("done");
         setVisible(false);
         sessionStorage.setItem("accrua_intro_seen", "1");
-      }, 1850);
+      }, 2000);
       return () => {
         clearTimeout(t1);
         clearTimeout(t2);
@@ -35,7 +38,7 @@ export function OpeningStage() {
     }
 
     let cleanup: (() => void) | undefined;
-    if (forceIntro || !seen) {
+    if (!prefersReduced && (forceIntro || !seen)) {
       cleanup = startSequence();
     }
 
@@ -61,7 +64,6 @@ export function OpeningStage() {
           className="fixed inset-0 z-[100] overflow-hidden"
           aria-label="Accrua opening sequence"
         >
-          {/* 5 Architectural Wipe Shutter Columns */}
           <div className="pointer-events-none absolute inset-0 grid grid-cols-5">
             {COLUMNS.map((col) => (
               <motion.div
@@ -69,7 +71,7 @@ export function OpeningStage() {
                 initial={{ scaleY: 1 }}
                 animate={phase === "wipe" ? { scaleY: 0 } : { scaleY: 1 }}
                 transition={{
-                  duration: 0.68,
+                  duration: 0.7,
                   delay: phase === "wipe" ? col * 0.065 : 0,
                   ease: [0.76, 0, 0.24, 1],
                 }}
@@ -79,7 +81,6 @@ export function OpeningStage() {
             ))}
           </div>
 
-          {/* Morphing Center Mark -> Top Nav Capsule */}
           <motion.div
             initial={{ y: 0, scale: 1, opacity: 1 }}
             animate={
@@ -91,15 +92,13 @@ export function OpeningStage() {
             className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"
           >
             <motion.div
-              initial={{ scale: 0.72, opacity: 0 }}
+              initial={{ scale: 0.82, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-              className="flex items-center gap-3.5 rounded-full border border-white/10 bg-[#141715] px-6 py-3.5 shadow-[0_0_70px_rgba(213,245,24,0.16)]"
+              transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+              className="flex items-center gap-3.5 rounded-full border border-white/10 bg-[#141715] px-6 py-3.5 shadow-[0_0_80px_rgba(213,245,24,0.18)]"
             >
               <LogoMark size={30} />
-              <span className="text-[22px] font-bold tracking-[-0.03em] text-white">
-                Accrua
-              </span>
+              <span className="text-[22px] font-bold tracking-[-0.03em] text-white">Accrua</span>
               <span className="mono rounded-full bg-[#d5f518]/15 px-2.5 py-0.5 text-[10.5px] font-medium text-[#d5f518]">
                 x402
               </span>
@@ -108,7 +107,7 @@ export function OpeningStage() {
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={phase === "wipe" ? { opacity: 0 } : { opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, delay: 0.18 }}
+              transition={{ duration: 0.35, delay: 0.16 }}
               className="mt-5 flex items-center gap-3"
             >
               <span className="h-[1px] w-10 bg-white/20" />
@@ -119,7 +118,6 @@ export function OpeningStage() {
             </motion.div>
           </motion.div>
 
-          {/* Skip Button */}
           <button
             onClick={() => {
               sessionStorage.setItem("accrua_intro_seen", "1");

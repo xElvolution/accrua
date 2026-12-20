@@ -56,7 +56,7 @@ export function Nav() {
           <div className="h-[52px] w-[52px] rounded-full bg-[#0f1110]" />
           <div className="h-[52px] flex-1 rounded-full bg-[#0f1110]" />
           <div className="h-[52px] w-[112px] rounded-full bg-[#0f1110]" />
-          <div className="h-[52px] w-[198px] rounded-full bg-[#0f1110]" />
+          <div className="h-[52px] w-[224px] rounded-full bg-[#0f1110]" />
         </motion.div>
 
         {/* Crisp Foreground Interactive Layer */}
@@ -117,7 +117,7 @@ export function Nav() {
           </Link>
 
           {/* Capsule 4: Electric Lime CTA + Circular Arrow/Wallet Badge */}
-          <div className="flex h-[52px] w-[198px] shrink-0 items-center justify-center gap-1 rounded-full bg-[#0f1110] p-1.5">
+          <div className="flex h-[52px] w-[224px] shrink-0 items-center justify-center gap-1 rounded-full bg-[#0f1110] p-1.5">
             <button
               onClick={wallet.address ? wallet.disconnect : wallet.connect}
               disabled={wallet.connecting}

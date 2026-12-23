@@ -629,46 +629,69 @@ fn balances_are_conserved_across_full_lifecycle() {
 }
 
 #[test]
-fn bonded_note_returns_bond_on_full_repayment() {
+fn staged_note_unlocks_tranches_as_backers_are_repaid() {
     let s = setup();
-    funded(&s, &s.seller, 150 * USDC);
-    // 15% first-loss builder bond on a 1,000 USDC raise = 150 USDC escrowed.
-    let id = s.vault.open_note_bonded(
+    // 1,000 USDC note, 1.20x cap (1,200 USDC), 20% take, 4 stages (250 USDC each).
+    let id = s.vault.open_note_staged(
         &(1_000 * USDC),
         &12_000,
         &2_000,
         &(7 * DAY),
-        &(30 * DAY),
-        &1_500,
+        &(60 * DAY),
+        &4,
     );
-    let n = s.vault.get_note(&id);
-    assert_eq!(n.bond_bps, 1_500);
-    assert_eq!(n.bond_amount, 150 * USDC);
-    assert!(!n.bond_released);
-    assert_eq!(s.vault.vault_balance(), 150 * USDC);
-    assert_eq!(s.vault.accounted_balance(), 150 * USDC);
-    assert_eq!(s.token.balance(&s.seller), 0);
-
-    // Syncing right after opening must NEVER mistake bond escrow for revenue.
-    assert_eq!(s.vault.sync().amount, 0);
-
     let a = backer(&s, 600 * USDC);
     let b = backer(&s, 400 * USDC);
     s.vault.buy_shares(&a, &id, &(600 * USDC));
     s.vault.buy_shares(&b, &id, &(400 * USDC));
-    // Advance transferred to seller; 150 USDC bond remains escrowed in vault.
-    assert_eq!(s.token.balance(&s.seller), 1_000 * USDC);
-    assert_eq!(s.vault.accounted_balance(), 150 * USDC);
 
-    // Repay full 1,200 USDC cap across 6,000 USDC of API calls.
+    // Stage 1 (250 USDC) paid upfront; 750 USDC stays locked inside accounted_balance.
+    let n = s.vault.get_note(&id);
+    assert_eq!(n.stage_count, 4);
+    assert_eq!(n.stages_released, 1);
+    assert_eq!(n.principal_released, 250 * USDC);
+    assert_eq!(n.principal_locked, 750 * USDC);
+    assert_eq!(s.token.balance(&s.seller), 250 * USDC);
+    assert_eq!(s.vault.vault_balance(), 750 * USDC);
+    assert_eq!(s.vault.accounted_balance(), 750 * USDC);
+
+    // Syncing must NEVER miscount locked principal as incoming revenue.
+    assert_eq!(s.vault.sync().amount, 0);
+
+    // 1,250 USDC sales at 20% take -> 250 USDC repaid to backers -> Stage 2 (250) unlocks.
     let payer = backer(&s, 6_000 * USDC);
-    s.vault.pay(&payer, &(6_000 * USDC));
+    s.vault.pay(&payer, &(1_250 * USDC));
+    let n = s.vault.get_note(&id);
+    assert_eq!(n.repaid, 250 * USDC);
+    assert_eq!(n.stages_released, 2);
+    assert_eq!(n.principal_released, 500 * USDC);
+    assert_eq!(n.principal_locked, 500 * USDC);
+    // Seller: 250 (stage 1) + 1,000 (80% split) + 250 (stage 2) = 1,500 USDC.
+    assert_eq!(s.token.balance(&s.seller), 1_500 * USDC);
+    // Backers never have >250 principal unrecovered: 1,000 - 250 repaid - 500 locked = 250.
+    assert_eq!(1_000 * USDC - n.repaid - n.principal_locked, 250 * USDC);
+
+    // Another 1,250 USDC sales -> 500 repaid -> Stage 3 (250) unlocks.
+    s.vault.pay(&payer, &(1_250 * USDC));
+    let n = s.vault.get_note(&id);
+    assert_eq!(n.repaid, 500 * USDC);
+    assert_eq!(n.stages_released, 3);
+    assert_eq!(n.principal_locked, 250 * USDC);
+
+    // Another 1,250 USDC sales -> 750 repaid -> Stage 4 (final 250) unlocks.
+    s.vault.pay(&payer, &(1_250 * USDC));
+    let n = s.vault.get_note(&id);
+    assert_eq!(n.repaid, 750 * USDC);
+    assert_eq!(n.stages_released, 4);
+    assert_eq!(n.principal_released, 1_000 * USDC);
+    assert_eq!(n.principal_locked, 0);
+
+    // Remaining 2,250 USDC sales completes the 1,200 USDC cap.
+    s.vault.pay(&payer, &(2_250 * USDC));
     let closed = s.vault.get_note(&id);
     assert_eq!(closed.status, NoteStatus::Repaid);
-    assert!(closed.bond_released);
-    assert_eq!(closed.bond_slashed, 0);
-    // Seller received 1,000 advance + 4,800 net revenue + 150 returned bond = 5,950 USDC.
-    assert_eq!(s.token.balance(&s.seller), 5_950 * USDC);
+    assert_eq!(closed.repaid, 1_200 * USDC);
+    assert_eq!(s.token.balance(&s.seller), 5_800 * USDC); // 1,000 advance + 4,800 net revenue
     assert_eq!(s.vault.claim(&a, &id), 720 * USDC);
     assert_eq!(s.vault.claim(&b, &id), 480 * USDC);
     assert_eq!(s.vault.vault_balance(), 0);
@@ -676,73 +699,68 @@ fn bonded_note_returns_bond_on_full_repayment() {
 }
 
 #[test]
-fn bonded_note_returns_bond_on_cancel_and_expire() {
+fn staged_note_delinquency_returns_locked_principal_to_backers() {
     let s = setup();
-    funded(&s, &s.seller, 200 * USDC);
-    let id1 = s.vault.open_note_bonded(
+    let id = s.vault.open_note_staged(
         &(1_000 * USDC),
         &12_000,
         &2_000,
         &(7 * DAY),
         &(30 * DAY),
-        &1_000,
-    );
-    assert_eq!(s.token.balance(&s.seller), 100 * USDC);
-    s.vault.cancel_note(&id1);
-    assert_eq!(s.token.balance(&s.seller), 200 * USDC);
-    assert_eq!(s.vault.accounted_balance(), 0);
-
-    let id2 = s.vault.open_note_bonded(
-        &(1_000 * USDC),
-        &12_000,
-        &2_000,
-        &(7 * DAY),
-        &(30 * DAY),
-        &1_000,
-    );
-    advance(&s, 7 * DAY + 1);
-    s.vault.expire_note(&id2);
-    assert_eq!(s.token.balance(&s.seller), 200 * USDC);
-    assert_eq!(s.vault.vault_balance(), 0);
-}
-
-#[test]
-fn delinquent_slashes_builder_bond_pro_rata_to_backers() {
-    let s = setup();
-    funded(&s, &s.seller, 200 * USDC);
-    // 20% first-loss bond (200 USDC) on 1,000 USDC raise (1,200 cap).
-    let id = s.vault.open_note_bonded(
-        &(1_000 * USDC),
-        &12_000,
-        &2_000,
-        &(7 * DAY),
-        &(30 * DAY),
-        &2_000,
+        &4,
     );
     let a = backer(&s, 600 * USDC);
     let b = backer(&s, 400 * USDC);
     s.vault.buy_shares(&a, &id, &(600 * USDC));
     s.vault.buy_shares(&b, &id, &(400 * USDC));
 
-    // Suppose the seller diverts API payments and sends zero revenue before term end.
+    // Builder takes Stage 1 (250 USDC) and disappears / diverts API traffic.
+    assert_eq!(s.token.balance(&s.seller), 250 * USDC);
     advance(&s, 30 * DAY + 1);
     s.vault.mark_delinquent(&id);
 
     let n = s.vault.get_note(&id);
     assert_eq!(n.status, NoteStatus::Delinquent);
-    assert!(n.bond_released);
-    assert_eq!(n.bond_slashed, 200 * USDC);
-    assert_eq!(n.repaid, 200 * USDC);
+    assert_eq!(n.principal_locked, 0);
+    assert_eq!(n.principal_returned, 750 * USDC);
+    assert_eq!(n.repaid, 750 * USDC);
 
-    // Backers immediately claim the slashed bond pro rata (60/40).
-    assert_eq!(s.vault.claim(&a, &id), 120 * USDC);
-    assert_eq!(s.vault.claim(&b, &id), 80 * USDC);
+    // Backers immediately recover all 750 locked USDC pro rata (60/40) — max loss capped at 250.
+    assert_eq!(s.vault.claim(&a, &id), 450 * USDC);
+    assert_eq!(s.vault.claim(&b, &id), 300 * USDC);
     assert_eq!(s.vault.vault_balance(), 0);
     assert_eq!(s.vault.accounted_balance(), 0);
 }
 
 #[test]
-fn endpoint_commitment_locks_while_note_active() {
+fn staged_note_wash_trading_yields_zero_net_gain() {
+    let s = setup();
+    let id = s.vault.open_note_staged(
+        &(1_000 * USDC),
+        &12_000,
+        &2_000,
+        &(7 * DAY),
+        &(30 * DAY),
+        &4,
+    );
+    let a = backer(&s, 1_000 * USDC);
+    s.vault.buy_shares(&a, &id, &(1_000 * USDC));
+    // Seller starts with 250 from Stage 1 + 1,000 own funds = 1,250 USDC.
+    funded(&s, &s.seller, 1_000 * USDC);
+    let before = s.token.balance(&s.seller);
+    assert_eq!(before, 1_250 * USDC);
+
+    // Seller fakes 1,250 USDC of sales to unlock Stage 2 (250 USDC).
+    // 250 goes to backers, 1,000 returns as 80% split, 250 unlocks -> net gain = 0 USDC!
+    s.vault.pay(&s.seller, &(1_250 * USDC));
+    assert_eq!(s.token.balance(&s.seller), before);
+    let n = s.vault.get_note(&id);
+    assert_eq!(n.stages_released, 2);
+    assert_eq!(n.self_paid_revenue, 1_250 * USDC);
+}
+
+#[test]
+fn endpoint_commitment_locks_while_note_active_and_rejects_invalid_stages() {
     let s = setup();
     let h1 = BytesN::from_array(&s.env, &[1u8; 32]);
     let h2 = BytesN::from_array(&s.env, &[2u8; 32]);
@@ -761,16 +779,13 @@ fn endpoint_commitment_locks_while_note_active() {
     s.vault.set_endpoint_commitment(&h2);
     assert_eq!(s.vault.endpoint_commitment(), Some(h2));
 
-    // Rejects bond above 50%.
+    // Rejects stage_count = 0 or > 12.
     assert_eq!(
-        s.vault.try_open_note_bonded(
-            &(100 * USDC),
-            &12_000,
-            &2_000,
-            &DAY,
-            &DAY,
-            &5_001
-        ),
-        Err(Ok(Error::InvalidBond))
+        s.vault.try_open_note_staged(&(100 * USDC), &12_000, &2_000, &DAY, &DAY, &0),
+        Err(Ok(Error::InvalidStageCount))
+    );
+    assert_eq!(
+        s.vault.try_open_note_staged(&(100 * USDC), &12_000, &2_000, &DAY, &DAY, &13),
+        Err(Ok(Error::InvalidStageCount))
     );
 }

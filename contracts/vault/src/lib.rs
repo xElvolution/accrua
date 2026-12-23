@@ -39,7 +39,7 @@ impl AccruaVault {
         store::get_config(&env)
     }
 
-    /// Open a revenue note. Only one note can be funding or repaying at a time.
+    /// Open a revenue note (single upfront payout). Only one note can be funding or repaying at a time.
     pub fn open_note(
         env: Env,
         raise_target: i128,
@@ -48,29 +48,30 @@ impl AccruaVault {
         funding_window_secs: u64,
         term_secs: u64,
     ) -> Result<u32, Error> {
-        Self::open_note_bonded(
+        Self::open_note_staged(
             env,
             raise_target,
             cap_bps,
             take_rate_bps,
             funding_window_secs,
             term_secs,
-            0,
+            1,
         )
     }
 
-    /// Open a revenue note with an optional first-loss builder collateral bond
-    /// (up to 50% of raise_target). The bond stays in vault escrow until the
-    /// note repays cleanly, cancels, or expires; if the note becomes delinquent
-    /// (including via payment diversion), the bond is slashed pro rata to backers.
-    pub fn open_note_bonded(
+    /// Open a revenue note with milestone-based staged payouts (`stage_count` in 1..=12).
+    /// On fill, the seller receives 1/stage_count of `raise_target` upfront and the rest
+    /// stays locked in vault escrow (`accounted_balance`). Each subsequent tranche unlocks
+    /// only after backers have received another tranche worth of repayments. If the note
+    /// goes delinquent, all remaining locked principal returns pro rata to backers.
+    pub fn open_note_staged(
         env: Env,
         raise_target: i128,
         cap_bps: u32,
         take_rate_bps: u32,
         funding_window_secs: u64,
         term_secs: u64,
-        bond_bps: u32,
+        stage_count: u32,
     ) -> Result<u32, Error> {
         let cfg = store::get_config(&env);
         cfg.seller.require_auth();
@@ -91,8 +92,10 @@ impl AccruaVault {
         {
             return Err(Error::InvalidDuration);
         }
-        if bond_bps > MAX_BOND_BPS {
-            return Err(Error::InvalidBond);
+        if !(MIN_STAGES..=MAX_STAGES).contains(&stage_count)
+            || raise_target < stage_count as i128
+        {
+            return Err(Error::InvalidStageCount);
         }
 
         Self::settle_inflow(&env, None)?;
@@ -104,15 +107,6 @@ impl AccruaVault {
             .checked_mul(cap_bps as i128)
             .ok_or(Error::Overflow)?
             / BPS;
-        let bond_amount = raise_target
-            .checked_mul(bond_bps as i128)
-            .ok_or(Error::Overflow)?
-            / BPS;
-        if bond_amount > 0 {
-            let vault = env.current_contract_address();
-            token::TokenClient::new(&env, &cfg.asset).transfer(&cfg.seller, &vault, &bond_amount);
-            store::set_accounted(&env, store::accounted(&env) + bond_amount);
-        }
 
         let now = env.ledger().timestamp();
         let id = store::note_count(&env) + 1;
@@ -140,10 +134,11 @@ impl AccruaVault {
             top_payer_amount: 0,
             direct_revenue: 0,
             self_paid_revenue: 0,
-            bond_bps,
-            bond_amount,
-            bond_slashed: 0,
-            bond_released: bond_amount == 0,
+            stage_count,
+            stages_released: 0,
+            principal_released: 0,
+            principal_locked: 0,
+            principal_returned: 0,
         };
         store::set_note(&env, &note);
         store::set_note_count(&env, id);
@@ -235,17 +230,38 @@ impl AccruaVault {
         .publish(&env);
 
         if note.raised == note.raise_target {
-            token::TokenClient::new(&env, &cfg.asset).transfer(&vault, &cfg.seller, &note.raised);
-            store::set_accounted(&env, store::accounted(&env) - note.raised);
+            let stage_size = note.raise_target / (note.stage_count as i128);
+            let first_release = if note.stage_count == 1 {
+                note.raised
+            } else {
+                stage_size
+            };
+            let locked = note.raised - first_release;
+            token::TokenClient::new(&env, &cfg.asset).transfer(&vault, &cfg.seller, &first_release);
+            // Keep locked tranches inside accounted_balance so sync() never treats them as revenue.
+            store::set_accounted(&env, store::accounted(&env) - first_release);
+            note.stages_released = 1;
+            note.principal_released = first_release;
+            note.principal_locked = locked;
             note.status = NoteStatus::Repaying;
             note.filled_at = env.ledger().timestamp();
             events::NoteFilled {
                 note_id,
                 seller: cfg.seller.clone(),
-                advance: note.raised,
+                advance: first_release,
                 repay_cap: note.repay_cap,
             }
             .publish(&env);
+            if note.stage_count > 1 {
+                events::StageReleased {
+                    note_id,
+                    seller: cfg.seller.clone(),
+                    stage: 1,
+                    amount: first_release,
+                    remaining_locked: locked,
+                }
+                .publish(&env);
+            }
         }
         store::set_note(&env, &note);
         store::bump_instance(&env);
@@ -262,7 +278,6 @@ impl AccruaVault {
         }
         note.status = NoteStatus::Cancelled;
         note.closed_at = env.ledger().timestamp();
-        Self::release_bond(&env, &cfg, &mut note);
         store::set_note(&env, &note);
         store::set_active_note(&env, None);
         store::bump_instance(&env);
@@ -285,8 +300,6 @@ impl AccruaVault {
         }
         note.status = NoteStatus::Expired;
         note.closed_at = env.ledger().timestamp();
-        let cfg = store::get_config(&env);
-        Self::release_bond(&env, &cfg, &mut note);
         store::set_note(&env, &note);
         store::set_active_note(&env, None);
         store::bump_instance(&env);
@@ -353,8 +366,8 @@ impl AccruaVault {
     }
 
     /// Anyone can flag a note delinquent once its term ended below the cap.
-    /// If the seller posted a first-loss builder bond, it is slashed pro rata
-    /// directly into the backer O(1) claim pool.
+    /// Any remaining locked staged principal is returned pro rata directly
+    /// into the backer O(1) claim pool.
     pub fn mark_delinquent(env: Env, note_id: u32) -> Result<(), Error> {
         Self::settle_inflow(&env, None)?;
         let mut note = store::get_note(&env, note_id).ok_or(Error::NoteNotFound)?;
@@ -370,34 +383,35 @@ impl AccruaVault {
 
         let cfg = store::get_config(&env);
         let token = token::TokenClient::new(&env, &cfg.asset);
-        let mut closed_by_bond = false;
+        let mut closed_by_return = false;
 
-        if !note.bond_released && note.bond_amount > 0 {
+        if note.principal_locked > 0 {
+            let locked = note.principal_locked;
             let remaining_cap = note.repay_cap - note.repaid;
-            let slash = note.bond_amount.min(remaining_cap);
-            let excess = note.bond_amount - slash;
-            note.bond_released = true;
-            note.bond_slashed = slash;
+            let returned = locked.min(remaining_cap);
+            let excess = locked - returned;
+            note.principal_locked = 0;
+            note.principal_returned = returned;
 
             let mut stats = store::stats(&env);
-            if slash > 0 {
-                let distributable = slash + note.dust;
+            if returned > 0 {
+                let distributable = returned + note.dust;
                 let delta = distributable.checked_mul(SCALE).ok_or(Error::Overflow)?
                     / note.total_shares;
                 let distributed = delta * note.total_shares / SCALE;
                 note.acc_per_share += delta;
                 note.dust = distributable - distributed;
-                note.repaid += slash;
-                stats.lifetime_to_backers += slash;
+                note.repaid += returned;
+                stats.lifetime_to_backers += returned;
             }
             if excess > 0 {
                 store::set_accounted(&env, store::accounted(&env) - excess);
                 Self::send(&env, &token, &cfg.seller, excess);
             }
 
-            events::BondSlashed {
+            events::LockedPrincipalReturned {
                 note_id,
-                amount: slash,
+                amount: returned,
                 refunded_excess: excess,
                 repaid: note.repaid,
             }
@@ -414,12 +428,12 @@ impl AccruaVault {
                 note.status = NoteStatus::Repaid;
                 note.closed_at = env.ledger().timestamp();
                 stats.notes_repaid += 1;
-                closed_by_bond = true;
+                closed_by_return = true;
             }
             store::set_stats(&env, &stats);
         }
 
-        if closed_by_bond {
+        if closed_by_return {
             store::set_note(&env, &note);
             store::set_active_note(&env, None);
             store::bump_instance(&env);
@@ -765,6 +779,11 @@ impl AccruaVault {
         // Backer share stays in the vault until claimed.
         store::set_accounted(env, accounted + to_backers);
 
+        // Unlock staged principal tranches as backers receive repayment milestones.
+        if note.status == NoteStatus::Repaying && note.principal_locked > 0 {
+            Self::unlock_stages(env, &cfg, &token, &mut note);
+        }
+
         stats.lifetime_to_seller += to_seller;
         stats.lifetime_to_backers += to_backers;
 
@@ -778,7 +797,6 @@ impl AccruaVault {
                 Self::send(env, &token, &cfg.seller, dust);
                 stats.lifetime_to_seller += dust;
             }
-            Self::release_bond(env, &cfg, &mut note);
             note.status = NoteStatus::Repaid;
             note.closed_at = env.ledger().timestamp();
             stats.notes_repaid += 1;
@@ -817,17 +835,46 @@ impl AccruaVault {
         })
     }
 
-    fn release_bond(env: &Env, cfg: &Config, note: &mut Note) {
-        if !note.bond_released && note.bond_amount > 0 {
-            let amount = note.bond_amount;
-            note.bond_released = true;
-            store::set_accounted(env, store::accounted(env) - amount);
-            let token = token::TokenClient::new(env, &cfg.asset);
-            Self::send(env, &token, &cfg.seller, amount);
-            events::BondReleased {
+    fn unlock_stages(
+        env: &Env,
+        cfg: &Config,
+        token: &token::TokenClient,
+        note: &mut Note,
+    ) {
+        if note.stage_count <= 1 || note.principal_locked <= 0 {
+            return;
+        }
+        let stage_size = note.raise_target / (note.stage_count as i128);
+        if stage_size <= 0 {
+            return;
+        }
+        let target_stages = if note.repaid >= note.repay_cap {
+            note.stage_count
+        } else {
+            let earned = (note.repaid / stage_size) as u32;
+            1u32.saturating_add(earned).min(note.stage_count)
+        };
+        if target_stages <= note.stages_released {
+            return;
+        }
+        let release = if target_stages == note.stage_count {
+            note.principal_locked
+        } else {
+            let delta_stages = (target_stages - note.stages_released) as i128;
+            (delta_stages * stage_size).min(note.principal_locked)
+        };
+        if release > 0 {
+            note.stages_released = target_stages;
+            note.principal_released += release;
+            note.principal_locked -= release;
+            store::set_accounted(env, store::accounted(env) - release);
+            Self::send(env, token, &cfg.seller, release);
+            events::StageReleased {
                 note_id: note.id,
                 seller: cfg.seller.clone(),
-                amount,
+                stage: target_stages,
+                amount: release,
+                remaining_locked: note.principal_locked,
             }
             .publish(env);
         }

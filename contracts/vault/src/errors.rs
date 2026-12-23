@@ -42,8 +42,8 @@ pub enum Error {
     AlreadySettled = 18,
     /// The note is already flagged delinquent.
     AlreadyDelinquent = 19,
-    /// Builder first-loss bond must be between 0 and 5_000 bps (50%).
-    InvalidBond = 20,
+    /// Stage count must be between 1 and 12 (and raise_target >= stage_count).
+    InvalidStageCount = 20,
     /// API endpoint commitment cannot be changed while a note is active.
     EndpointLockedWhileActive = 21,
 }

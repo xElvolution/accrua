@@ -35,7 +35,7 @@ export async function GET() {
       },
       safeguards: {
         clientPayToVerification: true,
-        firstLossBuilderBond: "Supported in accrua-vault v2 (up to 50% bond_bps, slashed pro-rata on delinquency)",
+        stagedPayouts: "Supported in accrua-vault v2 (open_note_staged, 1-12 milestone stages; locked principal returns pro-rata to backers on delinquency)",
         endpointCommitmentLock: "SHA-256 origin hash locked while any revenue note is active",
         oneHopSybilScan: true,
         selfPayOnChainTracking: true,

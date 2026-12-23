@@ -156,7 +156,7 @@
           </div>
           <div class="metric-card">
             <div class="val">3-Layer</div>
-            <div class="lbl">Routing Guard + First-Loss Builder Bond + 1-Hop Horizon Sybil Scan</div>
+            <div class="lbl">Routing Guard + Staged Principal Payouts + 1-Hop Horizon Sybil Scan</div>
           </div>
           <div class="metric-card">
             <div class="val">O(1)</div>
@@ -252,9 +252,9 @@
       </div>
       <div class="card">
         <div class="eyebrow">Layer 2 · Economic</div>
-        <h3 style="margin-top:4px;">First-Loss Builder Bond</h3>
+        <h3 style="margin-top:4px;">Staged Principal Payouts</h3>
         <p style="font-size:12px;margin:0;">
-          Via <code>open_note_bonded</code>, builders escrow up to 50% first-loss collateral inside <code>accounted_balance</code>. Repay cleanly → 100% bond returns automatically. Go delinquent or divert traffic → permissionless <code>mark_delinquent</code> slashes the bond pro-rata into the backer O(1) claim pool plus a +30% take-rate step-up.
+          Via <code>open_note_staged</code>, a $1,000 note releases $250 upfront while $750 stays locked inside <code>accounted_balance</code>. Each next $250 unlocks only after backers receive $250 in repayments—capping unrecovered principal at $250, making wash-trading net-zero, and returning locked funds to backers on <code>mark_delinquent</code>.
         </p>
       </div>
       <div class="card">
@@ -321,7 +321,7 @@
         <tr><td>Funded Principal</td><td><code>1,000.00 USDC</code></td><td>Transferred atomically to builder on fill</td></tr>
         <tr><td>Fixed Repayment Cap (1.20x · 20% take rate)</td><td><code>1,200.00 USDC</code></td><td>20% gross return (~122% annualized at 60d; ~81% at 90d)</td></tr>
         <tr><td>Required Gross x402 API Revenue</td><td><code>6,000.00 USDC</code></td><td>Builder retains 4,800.00 USDC during repayment, 100% after cap</td></tr>
-        <tr><td>Optional First-Loss Builder Bond (15%)</td><td><code>150.00 USDC</code></td><td>Returned 100% on clean repayment; slashed to backers on delinquency</td></tr>
+        <tr><td>Staged Payout Schedule (4 stages · 25% each)</td><td><code>250.00 USDC / stage</code></td><td>$250 upfront + $750 locked; max unrecovered principal capped at $250</td></tr>
         <tr><td>Protocol Fee Capture (1.0% origination + 35 bps split)</td><td><code>14.20 USDC</code></td><td>1.42% blended protocol take on funded principal</td></tr>
       </tbody>
     </table>
@@ -331,7 +331,7 @@
         <div class="eyebrow">Phase 1 · Complete (Dec 2026)</div>
         <ul style="padding-left:15px;">
           <li>Soroban Factory &amp; Vault live on Testnet (18+ verified Horizon txs).</li>
-          <li>Vault v2 First-Loss Bond + Endpoint Lock contracts &amp; unit tests.</li>
+          <li>Vault v2 Staged Payouts + Endpoint Lock contracts &amp; unit tests.</li>
           <li>HTTPS app at <code>accrua.ovlelab.com</code> with live x402 Routing Guard &amp; 1-Hop Sybil Trust Score.</li>
         </ul>
       </div>

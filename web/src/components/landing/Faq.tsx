@@ -34,7 +34,7 @@ const ITEMS = [
   {
     n: "06",
     q: "What stops a builder from switching their x402 payTo address mid-note?",
-    a: "Accrua enforces a 3-layer diversion defense: (1) Client-side x402 Routing Guard verifies the live HTTP 402 payTo matches the committed Soroban Vault and /.well-known/accrua-x402.json manifest before signing; (2) Vault v2 locks the SHA-256 endpoint commitment while a note is active and supports a first-loss builder bond slashed pro-rata to backers on delinquency; (3) Horizon 1-hop Sybil & self-paid telemetry expose wash-trading in real time.",
+    a: "Accrua enforces a 3-layer diversion defense: (1) Client-side x402 Routing Guard verifies the live HTTP 402 payTo matches the committed Soroban Vault and /.well-known/accrua-x402.json manifest before signing; (2) Vault v2 locks the SHA-256 endpoint commitment while a note is active and supports staged principal payouts (open_note_staged)—for example, on a $1,000 note the builder gets $250 upfront while $750 stays locked in vault escrow, unlocking $250 only after backers receive $250 in repayments (and returning all locked principal to backers on delinquency, capping unrecovered principal at $250 and making wash-trading net-zero); (3) Horizon 1-hop Sybil & self-paid telemetry flag wash-trading in real time. Staging limits exposure rather than eliminating Stage 1 risk or off-protocol diversion entirely.",
   },
   {
     n: "07",

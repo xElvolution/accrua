@@ -14,13 +14,13 @@ const ALLOWED: Record<string, Record<string, Kind>> = {
     funding_window_secs: "u64",
     term_secs: "u64",
   },
-  ["vault:open_note_bonded"]: {
+  ["vault:open_note_staged"]: {
     raise_target: "i128",
     cap_bps: "u32",
     take_rate_bps: "u32",
     funding_window_secs: "u64",
     term_secs: "u64",
-    bond_bps: "u32",
+    stage_count: "u32",
   },
   ["vault:buy_shares"]: { backer: "address", note_id: "u32", amount: "i128" },
   ["vault:cancel_note"]: { note_id: "u32" },
@@ -67,7 +67,7 @@ function friendly(msg: string) {
     "17": "Arithmetic overflow.",
     "18": "This note is already settled as defaulted.",
     "19": "This note is already flagged delinquent.",
-    "20": "Builder bond must be between 0% and 50%.",
+    "20": "Stage count must be between 1 and 12.",
     "21": "API endpoint commitment is locked while a note is active.",
   };
   return map[m[1]] ?? "Contract error #" + m[1];

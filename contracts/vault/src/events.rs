@@ -125,22 +125,24 @@ pub struct SharesTransferred {
 
 #[contractevent]
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct BondSlashed {
+pub struct StageReleased {
+    #[topic]
+    pub note_id: u32,
+    #[topic]
+    pub seller: Address,
+    pub stage: u32,
+    pub amount: i128,
+    pub remaining_locked: i128,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LockedPrincipalReturned {
     #[topic]
     pub note_id: u32,
     pub amount: i128,
     pub refunded_excess: i128,
     pub repaid: i128,
-}
-
-#[contractevent]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct BondReleased {
-    #[topic]
-    pub note_id: u32,
-    #[topic]
-    pub seller: Address,
-    pub amount: i128,
 }
 
 #[contractevent]

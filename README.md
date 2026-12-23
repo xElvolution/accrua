@@ -13,9 +13,9 @@
 ## How it works
 
 1. **Deploy Vault:** A seller creates a dedicated `accrua-vault` via `accrua-factory` and commits their canonical x402 API endpoint hash on-chain (`set_endpoint_commitment`).
-2. **Open & Fill Note:** The seller opens a fixed-cap revenue note (`1.10x`–`1.30x` cap, take rate, funding window, term, plus an optional first-loss builder collateral bond up to `50%` via `open_note_bonded`). Backers buy shares in USDC; when filled, the advance transfers atomically to the seller.
-3. **Verify & Split Every x402 Call:** Before paying an `HTTP 402` challenge, the Accrua Routing Guard verifies `payTo` matches the committed Soroban Vault and `/.well-known/accrua-x402.json`. Settled USDC splits atomically (default `80%` seller / `20%` backers).
-4. **Claim Anytime & Auto-Close:** Backers claim pro-rata USDC at any ledger via an `O(1)` cumulative per-share index. Note shares are transferable on-chain. The instant the cap is reached, the note closes, any builder bond returns to the seller, and `100%` of future revenue flows to the seller.
+2. **Open & Fill Note:** The seller opens a fixed-cap revenue note (`1.10x`–`1.30x` cap, take rate, funding window, term, plus milestone-based staged payouts via `open_note_staged`). Backers buy shares in USDC; when filled, Stage 1 transfers to the seller while remaining tranches stay locked in vault escrow.
+3. **Verify, Split & Unlock Stages:** Before paying an `HTTP 402` challenge, the Accrua Routing Guard verifies `payTo` matches the committed Soroban Vault and `/.well-known/accrua-x402.json`. Settled USDC splits atomically (default `80%` seller / `20%` backers), and each repayment milestone automatically unlocks the next principal stage.
+4. **Claim Anytime & Auto-Close:** Backers claim pro-rata USDC at any ledger via an `O(1)` cumulative per-share index. Note shares are transferable on-chain. The instant the cap is reached, the note closes and `100%` of future revenue flows to the seller.
 
 ---
 
@@ -26,10 +26,12 @@ The primary attack vector in uncollateralized revenue-based financing is **payme
 1. **Cryptographic Client Routing Guard (Pre-Payment Interception):**
    - Every vault publishes a machine-readable binding at `/.well-known/accrua-x402.json` and commits its SHA-256 endpoint hash on-chain (locked while any note is active via `Error::EndpointLockedWhileActive`).
    - Clients and agents verify `HTTP 402 payTo === VAULT_ID` before signing. If a rogue API attempts diversion, payment is blocked with `$0.00` spent. Judges can trigger this live in `/app/simulator` using **Test Diversion Guard**.
-2. **First-Loss Builder Bond & Delinquency Slashing (`contracts/vault`):**
-   - Sellers can post up to a `50%` first-loss USDC bond (`open_note_bonded`) held strictly inside `accounted_balance` escrow (never miscounted as revenue).
-   - Repaid cleanly → `100%` of the bond returns atomically to the seller.
-   - Term expires unpaid / diverted → permissionless `mark_delinquent` slashes the bond pro-rata directly into the backer `O(1)` claim pool AND steps up the ongoing take rate by `+30%` (with a `20%` seller operational floor).
+2. **Staged Principal Payouts (`open_note_staged` in `contracts/vault`):**
+   - Instead of requiring cash-constrained builders to post upfront collateral, notes can split principal into `1..=12` milestone stages (e.g., `4` stages on a `$1,000` note).
+   - On fill, the builder receives Stage 1 (`$250`) upfront and the remaining `$750` stays locked strictly inside `accounted_balance` escrow (never miscounted as revenue by `sync()`).
+   - Each further `$250` unlocks automatically only after backers have received another `$250` in repayments—so backers never have more than `$250` of principal unrecovered, and faking sales to unlock the next stage is net-zero (the builder must send backers `$250` just to release `$250`).
+   - Term expires unpaid / diverted → permissionless `mark_delinquent` returns all remaining locked principal pro-rata directly into the backer `O(1)` claim pool AND steps up the ongoing take rate by `+30%` (with a `20%` seller operational floor).
+   - **Honest limitations:** (a) *First stage:* a malicious builder can still take the initial `$250` and disappear; (b) *Diversion:* they can still move customers to a separate endpoint (staging bounds the loss while Layer 1 detects it); (c) *Less upfront cash:* each additional `$250` stage requires `$1,250` in sales at a `20%` take rate, so honest builders unlock capital progressively.
 3. **On-Chain + Horizon 1-Hop Sybil Underwriting (`/api/safeguards`):**
    - On-chain storage tracks `distinct_payers`, `top_payer_share_bps`, `direct_revenue`, and `self_paid_revenue` (`payer == seller`).
    - `/api/safeguards` pairs on-chain metrics with a live **Horizon 1-hop account creation scan** (`GET /accounts/{payer}/operations?order=asc`) to detect fresh payer wallets funded directly by the seller, computing a transparent `0–100` Vault Trust Score (`Grade A–F`).
@@ -49,11 +51,11 @@ The primary attack vector in uncollateralized revenue-based financing is **payme
 | Contract | Path | Purpose |
 |---|---|---|
 | `accrua-factory` | `contracts/factory` | Deploys one vault per seller from a stored vault Wasm hash and keeps a registry of vaults |
-| `accrua-vault` | `contracts/vault` | Revenue notes, share escrow, atomic settlement split, `O(1)` claims, first-loss builder bond & slashing, endpoint commitment lock, refunds, delinquency, payer transparency |
+| `accrua-vault` | `contracts/vault` | Revenue notes, share escrow, staged principal payouts, atomic settlement split, `O(1)` claims, endpoint commitment lock, refunds, delinquency, payer transparency |
 
 Security invariants:
 - `require_auth` on every seller, backer, and payer mutation; `sync`, `expire_note`, `mark_delinquent`, and reads remain permissionless.
-- Escrow isolation (`accounted_balance`) separates backer deposits, unclaimed yield, and builder bonds from incoming revenue.
+- Escrow isolation (`accounted_balance`) separates backer deposits, locked principal stages, and unclaimed yield from incoming revenue.
 - Checked arithmetic throughout with `overflow-checks = true` preserved in release Wasm builds.
 
 ---

@@ -24,16 +24,21 @@ Because `mark_delinquent()` (+30% take-rate step-up) only works if payments *kee
 - **Pre-Payment Client Interception:** Updated `web/src/app/api/simulate/route.ts` and the Freighter client flow in `web/src/components/simulator/SimulatorView.tsx` so clients inspect the `HTTP 402 payment-required` header and **block signing before $0.01 leaves the wallet** if `payTo !== VAULT_ID` or `asset !== USDC_SAC_ID`.
 - **Interactive Attack Demo for Judges:** Added `?simulateDiversion=1` in `web/src/app/api/x402/market-brief/route.ts` and a one-click **Test Diversion Guard** button in `/app/simulator` (plus a **Simulate Diversion** toggle in `/app/vaults`) so judges and mentors can watch a live simulated rogue `payTo` attack get intercepted in real time.
 
-### Layer 2: First-Loss Builder Bond & Delinquency Slashing (`contracts/vault`)
-- Added backwards-compatible `open_note_bonded(..., bond_bps: u32)` (up to `50%` first-loss collateral, while keeping the original 5-arg `open_note(...)` intact for existing callers and tests).
-- Builder bond USDC is tracked strictly inside `accounted_balance` escrow so `sync()` can never miscount it as API revenue.
-- **Clean Repayment / Cancel / Expiry:** `100%` of the bond refunds atomically to the seller (`BondReleased` event).
-- **Delinquency / Diversion:** Calling permissionless `mark_delinquent()` automatically **slashes the builder bond pro-rata directly into the backer `O(1)` claim pool** (`BondSlashed` event), capping at `remaining_cap` and refunding any excess.
+### Layer 2: Staged Principal Payouts (`open_note_staged` in `contracts/vault`)
+- Replaced the upfront builder bond with **milestone-based staged payouts** (`open_note_staged(..., stage_count: u32)`, `1..=12`, while keeping the original 5-arg `open_note(...)` backwards-compatible as `stage_count = 1`).
+- **How it works (e.g., `$1,000` note, `4` stages):** On fill, the builder receives Stage 1 (`$250`) upfront and the remaining `$750` stays locked strictly inside `accounted_balance` escrow so `sync()` can never miscount it as API revenue.
+- **Milestone Unlocking:** Each subsequent `$250` tranche unlocks automatically only after backers have received another `$250` in repayments (`StageReleased` event).
+- **Delinquency Principal Return:** If the note goes delinquent, permissionless `mark_delinquent()` immediately returns all remaining locked principal pro-rata into the backer `O(1)` claim pool (`LockedPrincipalReturned` event).
+- **Economic Properties:** Backers never have more than `$250` (1 stage) of principal unrecovered, and faking sales to unlock the next stage yields `$0` net gain (the builder must send backers `$250` just to release `$250`).
+- **Honest Remaining Weaknesses:**
+  1. *First stage:* A malicious builder can still take the first `$250` and disappear (loss is bounded to 1 tranche rather than 100%).
+  2. *Diversion:* A builder can still move customers to another endpoint; staging limits the loss while Layer 1 detects it.
+  3. *Less upfront cash:* Each new `$250` stage requires `$1,250` in API sales at a `20%` take rate, so honest builders unlock capital progressively as traction proves out.
 - Added 4 comprehensive Rust unit tests in `contracts/vault/src/test.rs`:
-  1. `bonded_note_returns_bond_on_full_repayment`
-  2. `bonded_note_returns_bond_on_cancel_and_expire`
-  3. `delinquent_slashes_builder_bond_pro_rata_to_backers`
-  4. `endpoint_commitment_locks_while_note_active`
+  1. `staged_note_unlocks_tranches_as_backers_are_repaid`
+  2. `staged_note_delinquency_returns_locked_principal_to_backers`
+  3. `staged_note_wash_trading_yields_zero_net_gain`
+  4. `endpoint_commitment_locks_while_note_active_and_rejects_invalid_stages`
 
 ### Layer 3: Horizon 1-Hop Sybil Scan & Transparent Vault Trust Score
 - Built `web/src/lib/safeguards.ts` and `web/src/app/api/safeguards/route.ts`.
@@ -68,5 +73,5 @@ Because `mark_delinquent()` (+30% take-rate step-up) only works if payments *kee
 
 1. **Hook (15s):** Open `https://accrua.ovlelab.com`. *"Pay-per-call AI & data APIs earn $0.01–$1.00 per request over HTTP 402, yet financing still runs on equity dilution or Plaid/ACH sweeps. Accrua moves the repayment waterfall directly into the Stellar USDC payment rail."*
 2. **Live Atomic Split (45s):** Open `/app/simulator` → click **Send $1.00 API Payment**. Watch the 5-stage pipeline: `GET /api/x402/market-brief` → `HTTP 402` → **Routing Guard Verified** → Stellar USDC settlement → `Soroban sync()` splitting **$0.80 Seller / $0.20 Backers** with a live Stellar Expert tx hash.
-3. **The "Aha!" Security Moment (30s):** Right next to it, click **Test Diversion Guard**. Show how a simulated rogue API trying to switch `payTo` to a private wallet is **blocked before signing ($0.00 USDC spent)**, and explain Layer 2 (First-Loss Builder Bond slashed pro-rata on delinquency in `contracts/vault`).
+3. **The "Aha!" Security Moment (30s):** Right next to it, click **Test Diversion Guard**. Show how a simulated rogue API trying to switch `payTo` to a private wallet is **blocked before signing ($0.00 USDC spent)**, and explain Layer 2 (**Staged Principal Payouts** in `contracts/vault` — $250 upfront on a $1,000 note, next $250 unlocks only after $250 repaid, locked principal returns to backers on delinquency, wash-trading is net-zero).
 4. **Underwriting & Credibility (30s):** Switch to `/app/vaults` → expand **Underwriting & Routing Guard** (live `Grade A / B+`, 1-hop Horizon Sybil scan, `/.well-known/accrua-x402.json` manifest) and show `/app/notes` with `1.10x–1.30x` cap + live implied APR.

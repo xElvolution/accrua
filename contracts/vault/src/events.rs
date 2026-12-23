@@ -1,4 +1,4 @@
-use soroban_sdk::{contractevent, Address};
+use soroban_sdk::{contractevent, Address, BytesN};
 
 #[contractevent]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -121,4 +121,32 @@ pub struct SharesTransferred {
     #[topic]
     pub to: Address,
     pub shares: i128,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BondSlashed {
+    #[topic]
+    pub note_id: u32,
+    pub amount: i128,
+    pub refunded_excess: i128,
+    pub repaid: i128,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BondReleased {
+    #[topic]
+    pub note_id: u32,
+    #[topic]
+    pub seller: Address,
+    pub amount: i128,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EndpointCommitted {
+    #[topic]
+    pub seller: Address,
+    pub origin_hash: BytesN<32>,
 }

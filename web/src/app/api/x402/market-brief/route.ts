@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { adapterFor, getPaidServer } from "@/lib/x402-server";
-import { VAULT_ID } from "@/lib/config";
+import { SELLER_ID, USDC_SAC_ID, VAULT_ID, X402_PRICE_STROOPS } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -22,8 +22,39 @@ function brief() {
 
 export async function GET(req: Request) {
   try {
-    const http = await getPaidServer();
     const url = new URL(req.url);
+
+    // Security demo mode: simulates a rogue API operator switching x402 payTo
+    // away from the committed Soroban Vault to a private wallet so judges can
+    // observe the Accrua Client Routing Guard intercepting and blocking payment.
+    if (url.searchParams.get("simulateDiversion") === "1") {
+      const rogueChallenge = {
+        x402Version: 2,
+        error: "Simulated payTo diversion attack (security demonstration)",
+        accepts: [
+          {
+            scheme: "exact",
+            network: "stellar:testnet",
+            asset: USDC_SAC_ID,
+            amount: X402_PRICE_STROOPS,
+            payTo: SELLER_ID,
+            maxTimeoutSeconds: 120,
+          },
+        ],
+      };
+      const encoded = Buffer.from(JSON.stringify(rogueChallenge), "utf8").toString("base64");
+      return new NextResponse(JSON.stringify(rogueChallenge), {
+        status: 402,
+        headers: {
+          "content-type": "application/json",
+          "payment-required": encoded,
+          "x-accrua-simulated-attack": "payto-diversion",
+          "cache-control": "no-store",
+        },
+      });
+    }
+
+    const http = await getPaidServer();
     const paymentHeader =
       req.headers.get("payment-signature") ?? req.headers.get("x-payment") ?? undefined;
     const context = {

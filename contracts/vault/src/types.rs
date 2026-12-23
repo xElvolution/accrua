@@ -5,6 +5,8 @@ pub const SCALE: i128 = 1_000_000_000_000;
 pub const BPS: i128 = 10_000;
 pub const MIN_CAP_BPS: u32 = 11_000;
 pub const MAX_CAP_BPS: u32 = 13_000;
+/// Maximum first-loss builder collateral bond as a share of raise_target (50%).
+pub const MAX_BOND_BPS: u32 = 5_000;
 pub const MAX_FUNDING_WINDOW: u64 = 90 * 24 * 60 * 60;
 pub const MAX_TERM: u64 = 730 * 24 * 60 * 60;
 
@@ -77,6 +79,14 @@ pub struct Note {
     pub direct_revenue: i128,
     /// Revenue paid by the seller itself, a wash revenue signal.
     pub self_paid_revenue: i128,
+    /// First-loss builder bond rate in bps of raise_target.
+    pub bond_bps: u32,
+    /// First-loss USDC collateral escrowed by the seller on note open.
+    pub bond_amount: i128,
+    /// Amount of builder bond slashed to backers on delinquency.
+    pub bond_slashed: i128,
+    /// Whether the builder bond has been released back to the seller or slashed.
+    pub bond_released: bool,
 }
 
 #[contracttype]

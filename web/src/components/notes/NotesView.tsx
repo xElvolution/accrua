@@ -156,6 +156,7 @@ export function NotesView() {
   const raiseNum = Math.max(0, Number(raise) || 0);
   const projectedCap = raiseNum * (cap / 100);
   const projectedYield = projectedCap - raiseNum;
+  const impliedApr = term > 0 ? ((cap - 100) * 365) / term : 0;
 
   return (
     <div className="pb-24">
@@ -363,11 +364,13 @@ export function NotesView() {
                       />
                     </label>
                     <label className="block">
-                      <span className="mono text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">Repayment Cap ({(cap / 100).toFixed(2)}x)</span>
+                      <span className="mono text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
+                        Repayment Cap ({(cap / 100).toFixed(2)}x · protocol range 1.10x–1.30x)
+                      </span>
                       <input
                         type="range"
-                        min={105}
-                        max={200}
+                        min={110}
+                        max={130}
                         step={5}
                         value={cap}
                         onChange={(e) => setCap(Number(e.target.value))}
@@ -411,7 +414,7 @@ export function NotesView() {
                   </div>
 
                   {/* Live Projection Box */}
-                  <div className="grid grid-cols-3 gap-3 rounded-2xl bg-[#0f1110] p-4 text-white">
+                  <div className="grid grid-cols-2 gap-3 rounded-2xl bg-[#0f1110] p-4 text-white sm:grid-cols-4">
                     <div>
                       <p className="mono text-[10px] uppercase text-[#8b9890]">Total Cap</p>
                       <p className="tnum mt-1 text-[18px] font-bold">{"$" + projectedCap.toFixed(0)}</p>
@@ -419,6 +422,10 @@ export function NotesView() {
                     <div>
                       <p className="mono text-[10px] uppercase text-[#8b9890]">Backer Yield</p>
                       <p className="tnum mt-1 text-[18px] font-bold text-[#d5f518]">{"+$" + projectedYield.toFixed(0)}</p>
+                    </div>
+                    <div>
+                      <p className="mono text-[10px] uppercase text-[#8b9890]">Implied APR ({term}d)</p>
+                      <p className="tnum mt-1 text-[18px] font-bold text-white">{impliedApr.toFixed(0)}%</p>
                     </div>
                     <div>
                       <p className="mono text-[10px] uppercase text-[#8b9890]">Seller Keeps</p>

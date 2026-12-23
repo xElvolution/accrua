@@ -31,6 +31,16 @@ const ITEMS = [
     q: "What if a funding round does not reach its target?",
     a: "Backer deposits sit in escrow inside the vault contract until the raise target is 100% filled. If the seller cancels or the funding window expires unfilled, every backer can call refund() to recover 100% of their USDC.",
   },
+  {
+    n: "06",
+    q: "What stops a builder from switching their x402 payTo address mid-note?",
+    a: "Accrua enforces a 3-layer diversion defense: (1) Client-side x402 Routing Guard verifies the live HTTP 402 payTo matches the committed Soroban Vault and /.well-known/accrua-x402.json manifest before signing; (2) Vault v2 locks the SHA-256 endpoint commitment while a note is active and supports a first-loss builder bond slashed pro-rata to backers on delinquency; (3) Horizon 1-hop Sybil & self-paid telemetry expose wash-trading in real time.",
+  },
+  {
+    n: "07",
+    q: "Why build Accrua on Stellar Soroban instead of EVM or Base?",
+    a: "Stellar natively fits high-frequency pay-per-call APIs: Circle USDC runs as a native Stellar Asset Contract (no ERC-20 approve/transferFrom or Permit2 friction), transactions settle with deterministic ~5s finality at sub-cent fees viable for $0.01 agent calls, and Stellar's global anchor network lets non-US API builders off-ramp directly to local currency.",
+  },
 ];
 
 export function Faq() {

@@ -3,7 +3,7 @@ extern crate std;
 
 use soroban_sdk::{
     testutils::{Address as _, Ledger as _},
-    token, Address, Env,
+    token, Address, BytesN, Env,
 };
 
 use crate::{AccruaVault, AccruaVaultClient, Error, NoteStatus};
@@ -626,4 +626,151 @@ fn balances_are_conserved_across_full_lifecycle() {
         + held;
     assert_eq!(total, 11_000 * USDC);
     assert!(ca > 0 && cb > 0);
+}
+
+#[test]
+fn bonded_note_returns_bond_on_full_repayment() {
+    let s = setup();
+    funded(&s, &s.seller, 150 * USDC);
+    // 15% first-loss builder bond on a 1,000 USDC raise = 150 USDC escrowed.
+    let id = s.vault.open_note_bonded(
+        &(1_000 * USDC),
+        &12_000,
+        &2_000,
+        &(7 * DAY),
+        &(30 * DAY),
+        &1_500,
+    );
+    let n = s.vault.get_note(&id);
+    assert_eq!(n.bond_bps, 1_500);
+    assert_eq!(n.bond_amount, 150 * USDC);
+    assert!(!n.bond_released);
+    assert_eq!(s.vault.vault_balance(), 150 * USDC);
+    assert_eq!(s.vault.accounted_balance(), 150 * USDC);
+    assert_eq!(s.token.balance(&s.seller), 0);
+
+    // Syncing right after opening must NEVER mistake bond escrow for revenue.
+    assert_eq!(s.vault.sync().amount, 0);
+
+    let a = backer(&s, 600 * USDC);
+    let b = backer(&s, 400 * USDC);
+    s.vault.buy_shares(&a, &id, &(600 * USDC));
+    s.vault.buy_shares(&b, &id, &(400 * USDC));
+    // Advance transferred to seller; 150 USDC bond remains escrowed in vault.
+    assert_eq!(s.token.balance(&s.seller), 1_000 * USDC);
+    assert_eq!(s.vault.accounted_balance(), 150 * USDC);
+
+    // Repay full 1,200 USDC cap across 6,000 USDC of API calls.
+    let payer = backer(&s, 6_000 * USDC);
+    s.vault.pay(&payer, &(6_000 * USDC));
+    let closed = s.vault.get_note(&id);
+    assert_eq!(closed.status, NoteStatus::Repaid);
+    assert!(closed.bond_released);
+    assert_eq!(closed.bond_slashed, 0);
+    // Seller received 1,000 advance + 4,800 net revenue + 150 returned bond = 5,950 USDC.
+    assert_eq!(s.token.balance(&s.seller), 5_950 * USDC);
+    assert_eq!(s.vault.claim(&a, &id), 720 * USDC);
+    assert_eq!(s.vault.claim(&b, &id), 480 * USDC);
+    assert_eq!(s.vault.vault_balance(), 0);
+    assert_eq!(s.vault.accounted_balance(), 0);
+}
+
+#[test]
+fn bonded_note_returns_bond_on_cancel_and_expire() {
+    let s = setup();
+    funded(&s, &s.seller, 200 * USDC);
+    let id1 = s.vault.open_note_bonded(
+        &(1_000 * USDC),
+        &12_000,
+        &2_000,
+        &(7 * DAY),
+        &(30 * DAY),
+        &1_000,
+    );
+    assert_eq!(s.token.balance(&s.seller), 100 * USDC);
+    s.vault.cancel_note(&id1);
+    assert_eq!(s.token.balance(&s.seller), 200 * USDC);
+    assert_eq!(s.vault.accounted_balance(), 0);
+
+    let id2 = s.vault.open_note_bonded(
+        &(1_000 * USDC),
+        &12_000,
+        &2_000,
+        &(7 * DAY),
+        &(30 * DAY),
+        &1_000,
+    );
+    advance(&s, 7 * DAY + 1);
+    s.vault.expire_note(&id2);
+    assert_eq!(s.token.balance(&s.seller), 200 * USDC);
+    assert_eq!(s.vault.vault_balance(), 0);
+}
+
+#[test]
+fn delinquent_slashes_builder_bond_pro_rata_to_backers() {
+    let s = setup();
+    funded(&s, &s.seller, 200 * USDC);
+    // 20% first-loss bond (200 USDC) on 1,000 USDC raise (1,200 cap).
+    let id = s.vault.open_note_bonded(
+        &(1_000 * USDC),
+        &12_000,
+        &2_000,
+        &(7 * DAY),
+        &(30 * DAY),
+        &2_000,
+    );
+    let a = backer(&s, 600 * USDC);
+    let b = backer(&s, 400 * USDC);
+    s.vault.buy_shares(&a, &id, &(600 * USDC));
+    s.vault.buy_shares(&b, &id, &(400 * USDC));
+
+    // Suppose the seller diverts API payments and sends zero revenue before term end.
+    advance(&s, 30 * DAY + 1);
+    s.vault.mark_delinquent(&id);
+
+    let n = s.vault.get_note(&id);
+    assert_eq!(n.status, NoteStatus::Delinquent);
+    assert!(n.bond_released);
+    assert_eq!(n.bond_slashed, 200 * USDC);
+    assert_eq!(n.repaid, 200 * USDC);
+
+    // Backers immediately claim the slashed bond pro rata (60/40).
+    assert_eq!(s.vault.claim(&a, &id), 120 * USDC);
+    assert_eq!(s.vault.claim(&b, &id), 80 * USDC);
+    assert_eq!(s.vault.vault_balance(), 0);
+    assert_eq!(s.vault.accounted_balance(), 0);
+}
+
+#[test]
+fn endpoint_commitment_locks_while_note_active() {
+    let s = setup();
+    let h1 = BytesN::from_array(&s.env, &[1u8; 32]);
+    let h2 = BytesN::from_array(&s.env, &[2u8; 32]);
+    assert_eq!(s.vault.endpoint_commitment(), None);
+
+    s.vault.set_endpoint_commitment(&h1);
+    assert_eq!(s.vault.endpoint_commitment(), Some(h1.clone()));
+
+    let id = open_standard(&s);
+    assert_eq!(
+        s.vault.try_set_endpoint_commitment(&h2),
+        Err(Ok(Error::EndpointLockedWhileActive))
+    );
+    // Still locked while active; unlocked once cancelled or repaid.
+    s.vault.cancel_note(&id);
+    s.vault.set_endpoint_commitment(&h2);
+    assert_eq!(s.vault.endpoint_commitment(), Some(h2));
+
+    // Rejects bond above 50%.
+    assert_eq!(
+        s.vault.try_open_note_bonded(
+            &(100 * USDC),
+            &12_000,
+            &2_000,
+            &DAY,
+            &DAY,
+            &5_001
+        ),
+        Err(Ok(Error::InvalidBond))
+    );
 }

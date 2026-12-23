@@ -5,7 +5,8 @@ import { useEffect, useRef } from "react";
 import { LogoMark } from "./Logo";
 import { contractUrl } from "@/lib/types";
 
-const FACTORY_ID = "CC7B7R7R5Q7Z5X6X4Z2Z4Z4Z"; // fallback display only if needed
+const FACTORY_ID = "CBVDJDC7TL5IR3C2ZMKSTJR25PS3DMBKDKD36W3EOK6EGN5FCMRMV4PK";
+const VAULT_ID = "CACR5LWSHDKEO23QNA3OBKYMLK6YD4F6SWUKVHSCG5VQSHAU7J4WO657";
 
 function DotMatrixWordmark() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -176,6 +177,36 @@ export function Footer() {
           <div className="md:col-span-2">
             <p className="mono text-[11px] uppercase tracking-[0.16em] text-[#758079]">Verification</p>
             <ul className="mt-4 space-y-2.5 text-[14px] text-[#c7d1cb]">
+              <li>
+                <a
+                  href={contractUrl(FACTORY_ID)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 transition-colors hover:text-[#d5f518]"
+                >
+                  Factory Contract <ArrowUpRight size={13} />
+                </a>
+              </li>
+              <li>
+                <a
+                  href={contractUrl(VAULT_ID)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 transition-colors hover:text-[#d5f518]"
+                >
+                  Seller Revenue Vault <ArrowUpRight size={13} />
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/.well-known/accrua-x402.json"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 transition-colors hover:text-[#d5f518]"
+                >
+                  x402 Manifest <ArrowUpRight size={13} />
+                </a>
+              </li>
               <li>
                 <a
                   href={contractUrl("CCGDGP52FMEDB6JOQGLAWYKAMR6OTYARZ2D73R6QKXJRCJGE6S2V2J65")}

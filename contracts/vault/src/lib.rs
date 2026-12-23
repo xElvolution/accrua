@@ -20,7 +20,7 @@ mod test;
 pub use errors::Error;
 pub use types::*;
 
-use soroban_sdk::{contract, contractimpl, token, Address, Env};
+use soroban_sdk::{contract, contractimpl, token, Address, BytesN, Env};
 use storage as store;
 
 #[contract]
@@ -48,6 +48,30 @@ impl AccruaVault {
         funding_window_secs: u64,
         term_secs: u64,
     ) -> Result<u32, Error> {
+        Self::open_note_bonded(
+            env,
+            raise_target,
+            cap_bps,
+            take_rate_bps,
+            funding_window_secs,
+            term_secs,
+            0,
+        )
+    }
+
+    /// Open a revenue note with an optional first-loss builder collateral bond
+    /// (up to 50% of raise_target). The bond stays in vault escrow until the
+    /// note repays cleanly, cancels, or expires; if the note becomes delinquent
+    /// (including via payment diversion), the bond is slashed pro rata to backers.
+    pub fn open_note_bonded(
+        env: Env,
+        raise_target: i128,
+        cap_bps: u32,
+        take_rate_bps: u32,
+        funding_window_secs: u64,
+        term_secs: u64,
+        bond_bps: u32,
+    ) -> Result<u32, Error> {
         let cfg = store::get_config(&env);
         cfg.seller.require_auth();
 
@@ -67,6 +91,9 @@ impl AccruaVault {
         {
             return Err(Error::InvalidDuration);
         }
+        if bond_bps > MAX_BOND_BPS {
+            return Err(Error::InvalidBond);
+        }
 
         Self::settle_inflow(&env, None)?;
         if store::active_note(&env).is_some() {
@@ -77,6 +104,16 @@ impl AccruaVault {
             .checked_mul(cap_bps as i128)
             .ok_or(Error::Overflow)?
             / BPS;
+        let bond_amount = raise_target
+            .checked_mul(bond_bps as i128)
+            .ok_or(Error::Overflow)?
+            / BPS;
+        if bond_amount > 0 {
+            let vault = env.current_contract_address();
+            token::TokenClient::new(&env, &cfg.asset).transfer(&cfg.seller, &vault, &bond_amount);
+            store::set_accounted(&env, store::accounted(&env) + bond_amount);
+        }
+
         let now = env.ledger().timestamp();
         let id = store::note_count(&env) + 1;
         let note = Note {
@@ -103,6 +140,10 @@ impl AccruaVault {
             top_payer_amount: 0,
             direct_revenue: 0,
             self_paid_revenue: 0,
+            bond_bps,
+            bond_amount,
+            bond_slashed: 0,
+            bond_released: bond_amount == 0,
         };
         store::set_note(&env, &note);
         store::set_note_count(&env, id);
@@ -123,6 +164,25 @@ impl AccruaVault {
         }
         .publish(&env);
         Ok(id)
+    }
+
+    /// Commit the SHA-256 hash of the seller's canonical x402 API endpoint
+    /// on-chain so clients and watchdogs can verify payment routing.
+    /// Locked while any note is active to prevent silent endpoint swaps.
+    pub fn set_endpoint_commitment(env: Env, origin_hash: BytesN<32>) -> Result<(), Error> {
+        let cfg = store::get_config(&env);
+        cfg.seller.require_auth();
+        if store::active_note(&env).is_some() {
+            return Err(Error::EndpointLockedWhileActive);
+        }
+        store::set_endpoint_commitment(&env, &origin_hash);
+        store::bump_instance(&env);
+        events::EndpointCommitted {
+            seller: cfg.seller,
+            origin_hash,
+        }
+        .publish(&env);
+        Ok(())
     }
 
     /// Buy note shares with the settlement asset while the note is funding.
@@ -202,6 +262,7 @@ impl AccruaVault {
         }
         note.status = NoteStatus::Cancelled;
         note.closed_at = env.ledger().timestamp();
+        Self::release_bond(&env, &cfg, &mut note);
         store::set_note(&env, &note);
         store::set_active_note(&env, None);
         store::bump_instance(&env);
@@ -224,6 +285,8 @@ impl AccruaVault {
         }
         note.status = NoteStatus::Expired;
         note.closed_at = env.ledger().timestamp();
+        let cfg = store::get_config(&env);
+        Self::release_bond(&env, &cfg, &mut note);
         store::set_note(&env, &note);
         store::set_active_note(&env, None);
         store::bump_instance(&env);
@@ -290,6 +353,8 @@ impl AccruaVault {
     }
 
     /// Anyone can flag a note delinquent once its term ended below the cap.
+    /// If the seller posted a first-loss builder bond, it is slashed pro rata
+    /// directly into the backer O(1) claim pool.
     pub fn mark_delinquent(env: Env, note_id: u32) -> Result<(), Error> {
         Self::settle_inflow(&env, None)?;
         let mut note = store::get_note(&env, note_id).ok_or(Error::NoteNotFound)?;
@@ -302,6 +367,70 @@ impl AccruaVault {
         if env.ledger().timestamp() <= note.filled_at + note.term_secs {
             return Err(Error::TermNotEnded);
         }
+
+        let cfg = store::get_config(&env);
+        let token = token::TokenClient::new(&env, &cfg.asset);
+        let mut closed_by_bond = false;
+
+        if !note.bond_released && note.bond_amount > 0 {
+            let remaining_cap = note.repay_cap - note.repaid;
+            let slash = note.bond_amount.min(remaining_cap);
+            let excess = note.bond_amount - slash;
+            note.bond_released = true;
+            note.bond_slashed = slash;
+
+            let mut stats = store::stats(&env);
+            if slash > 0 {
+                let distributable = slash + note.dust;
+                let delta = distributable.checked_mul(SCALE).ok_or(Error::Overflow)?
+                    / note.total_shares;
+                let distributed = delta * note.total_shares / SCALE;
+                note.acc_per_share += delta;
+                note.dust = distributable - distributed;
+                note.repaid += slash;
+                stats.lifetime_to_backers += slash;
+            }
+            if excess > 0 {
+                store::set_accounted(&env, store::accounted(&env) - excess);
+                Self::send(&env, &token, &cfg.seller, excess);
+            }
+
+            events::BondSlashed {
+                note_id,
+                amount: slash,
+                refunded_excess: excess,
+                repaid: note.repaid,
+            }
+            .publish(&env);
+
+            if note.repaid >= note.repay_cap {
+                if note.dust > 0 {
+                    let dust = note.dust;
+                    note.dust = 0;
+                    store::set_accounted(&env, store::accounted(&env) - dust);
+                    Self::send(&env, &token, &cfg.seller, dust);
+                    stats.lifetime_to_seller += dust;
+                }
+                note.status = NoteStatus::Repaid;
+                note.closed_at = env.ledger().timestamp();
+                stats.notes_repaid += 1;
+                closed_by_bond = true;
+            }
+            store::set_stats(&env, &stats);
+        }
+
+        if closed_by_bond {
+            store::set_note(&env, &note);
+            store::set_active_note(&env, None);
+            store::bump_instance(&env);
+            events::NoteRepaid {
+                note_id,
+                repaid: note.repaid,
+            }
+            .publish(&env);
+            return Ok(());
+        }
+
         note.status = NoteStatus::Delinquent;
         store::set_note(&env, &note);
         store::bump_instance(&env);
@@ -455,6 +584,10 @@ impl AccruaVault {
 
     pub fn last_payment_at(env: Env) -> u64 {
         store::last_payment_at(&env)
+    }
+
+    pub fn endpoint_commitment(env: Env) -> Option<BytesN<32>> {
+        store::endpoint_commitment(&env)
     }
 
     /// Live revenue, payer diversity and concentration for a note.
@@ -645,6 +778,7 @@ impl AccruaVault {
                 Self::send(env, &token, &cfg.seller, dust);
                 stats.lifetime_to_seller += dust;
             }
+            Self::release_bond(env, &cfg, &mut note);
             note.status = NoteStatus::Repaid;
             note.closed_at = env.ledger().timestamp();
             stats.notes_repaid += 1;
@@ -681,6 +815,22 @@ impl AccruaVault {
             to_seller,
             status: note.status,
         })
+    }
+
+    fn release_bond(env: &Env, cfg: &Config, note: &mut Note) {
+        if !note.bond_released && note.bond_amount > 0 {
+            let amount = note.bond_amount;
+            note.bond_released = true;
+            store::set_accounted(env, store::accounted(env) - amount);
+            let token = token::TokenClient::new(env, &cfg.asset);
+            Self::send(env, &token, &cfg.seller, amount);
+            events::BondReleased {
+                note_id: note.id,
+                seller: cfg.seller.clone(),
+                amount,
+            }
+            .publish(env);
+        }
     }
 
     fn send(env: &Env, token: &token::TokenClient, to: &Address, amount: i128) {

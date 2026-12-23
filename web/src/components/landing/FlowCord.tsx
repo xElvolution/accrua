@@ -64,7 +64,7 @@ export function FlowCord() {
 
   const { data } = useOverview(15000);
   const vault = data?.vaults[0];
-  const factoryId = data?.factory?.id ?? "CBVDJ2X4K7P9Q3R8S5T6V2W4Y7Z9M3N5K8L2MV4PK";
+  const factoryId = data?.factory?.id ?? "CBVDJDC7TL5IR3C2ZMKSTJR25PS3DMBKDKD36W3EOK6EGN5FCMRMV4PK";
   const vaultId = vault?.id ?? "CACR5LWSHDKEO23QNA3OBKYMLK6YD4F6SWUKVHSCG5VQSHAU7J4WO657";
 
   return (
@@ -182,7 +182,7 @@ export function FlowCord() {
               <span className="live-dot" /> Verified on Stellar Testnet
             </span>
             <h2 className="h-display mt-5 text-[38px] sm:text-[48px] md:text-[56px]">
-              Audited Soroban contracts,{" "}
+              Audit-ready Soroban contracts,{" "}
               <span className="mark">zero custody.</span>
             </h2>
             <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-[var(--grey)]">

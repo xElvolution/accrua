@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, ArrowUpRight, Check, Copy, Loader2, Play, Terminal, Wallet } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Copy, Loader2, Play, ShieldAlert, ShieldCheck, Terminal, Wallet } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { PageHead } from "../PageHead";
 import { StatusPill } from "../StatusPill";
@@ -11,6 +11,10 @@ import { short, txUrl, usdc, type NoteView } from "@/lib/types";
 interface Step { key: string; label: string; status: number | null; txHash: string | null; detail: string; at: number }
 interface Route { noteId: number; amount: string; toBackers: string; toSeller: string }
 interface SimResult {
+  blocked?: boolean;
+  guardReason?: string;
+  expectedVault?: string;
+  observedPayTo?: string | null;
   payer: string;
   required: { accepts?: { amount: string; payTo: string; asset: string; network: string }[] } | null;
   settlement: { success: boolean; transaction?: string; payer?: string } | null;
@@ -22,19 +26,25 @@ interface SimResult {
   error?: string;
 }
 
-type Phase = "idle" | "request" | "paying" | "routing" | "done" | "error";
+type Phase = "idle" | "request" | "paying" | "routing" | "done" | "blocked" | "error";
 
 const STAGES = [
   { key: "request", n: "01", t: "Request", d: "GET /api/x402/market-brief without payment header" },
-  { key: "402", n: "02", t: "HTTP 402", d: "Gateway replies Payment Required with USDC price and vault" },
-  { key: "paying", n: "03", t: "Stellar USDC", d: "Payer authorizes USDC, facilitator settles on Testnet" },
-  { key: "routing", n: "04", t: "Vault Split", d: "Soroban sync() splits take rate to backers and rest to seller" },
+  { key: "402", n: "02", t: "HTTP 402", d: "Gateway replies Payment Required with USDC price and payTo" },
+  { key: "guard", n: "03", t: "Routing Guard", d: "Client verifies payTo matches committed Soroban Vault before signing" },
+  { key: "paying", n: "04", t: "Stellar USDC", d: "Payer authorizes USDC, facilitator settles on Testnet" },
+  { key: "routing", n: "05", t: "Vault Split", d: "Soroban sync() splits take rate to backers and rest to seller" },
 ];
 
 function stageState(stage: string, phase: Phase, result: SimResult | null) {
+  if (phase === "blocked") {
+    if (stage === "request" || stage === "402") return "done";
+    if (stage === "guard") return "blocked";
+    return "todo";
+  }
   const order = ["idle", "request", "paying", "routing", "done"];
   const idx = order.indexOf(phase);
-  const sIdx = { request: 1, "402": 1, paying: 2, routing: 3 }[stage] ?? 0;
+  const sIdx = { request: 1, "402": 1, guard: 2, paying: 2, routing: 3 }[stage] ?? 0;
   if (phase === "done" && result) return "done";
   if (idx > sIdx) return "done";
   if (idx === sIdx) return "active";
@@ -60,7 +70,7 @@ export function SimulatorView() {
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
-  async function run() {
+  async function run(simulateDiversion = false) {
     setError(null);
     setResult(null);
     setPhase("request");
@@ -69,11 +79,17 @@ export function SimulatorView() {
       const r = await fetch("/api/simulate", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ payer }),
+        body: JSON.stringify({ payer, simulateDiversion }),
       });
       const j = (await r.json()) as SimResult;
       timers.current.forEach(clearTimeout);
       if (!r.ok) throw new Error(j.error ?? "Paid call failed");
+      if (j.blocked) {
+        setResult(j);
+        setPhase("blocked");
+        setInspectorTab("challenge");
+        return;
+      }
       setPhase("routing");
       setResult(j);
       await new Promise((res) => setTimeout(res, 750));
@@ -127,7 +143,23 @@ export function SimulatorView() {
         allowedAssets: [{ network: "stellar:testnet", asset: "CCGDGP52FMEDB6JOQGLAWYKAMR6OTYARZ2D73R6QKXJRCJGE6S2V2J65" }],
       });
       const paidFetch = wrapFetchWithPayment(fetch, client);
-      setWalletMsg("Waiting for your signature in Freighter...");
+      setWalletMsg("Routing Guard: verifying x402 payTo matches committed Soroban Vault...");
+      const guardProbe = await fetch("/api/x402/market-brief", { cache: "no-store" });
+      const prHeader = guardProbe.headers.get("payment-required");
+      if (prHeader && vault?.id) {
+        const parsed = JSON.parse(atob(prHeader)) as { accepts?: { payTo?: string }[] };
+        const observedPayTo = parsed.accepts?.[0]?.payTo;
+        if (observedPayTo && observedPayTo !== vault.id) {
+          throw new Error(
+            "Routing Guard blocked signing: payTo (" +
+              short(observedPayTo, 6, 4) +
+              ") does not match committed Soroban Vault (" +
+              short(vault.id, 6, 4) +
+              ").",
+          );
+        }
+      }
+      setWalletMsg("Routing Guard passed. Waiting for your signature in Freighter...");
       const res = await paidFetch("/api/x402/market-brief");
       if (!res.ok) {
         const t = await res.text();
@@ -248,16 +280,26 @@ export function SimulatorView() {
               ))}
             </div>
 
-            <div className="btn-group btn-group-dark">
-              <button onClick={run} disabled={busy} className="btn-lime btn-lime-on-dark disabled:opacity-70">
-                <span className="inline-flex items-center gap-2">
-                  {busy ? <Loader2 size={15} className="animate-spin" /> : <Play size={14} />}
-                  {busy ? "Settling on Stellar..." : "Send $1.00 API Payment"}
-                </span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => run(true)}
+                disabled={busy}
+                className="inline-flex h-[46px] items-center gap-1.5 rounded-full border border-[#f59e0b]/40 bg-[#f59e0b]/10 px-4 text-[12.5px] font-semibold text-[#fcd34d] transition-colors hover:border-[#f59e0b] hover:bg-[#f59e0b]/20 disabled:opacity-50"
+              >
+                <ShieldAlert size={14} /> Test Diversion Guard
               </button>
-              <button onClick={run} disabled={busy} className="btn-round" aria-label="Send paid call">
-                <ArrowRight size={17} />
-              </button>
+              <div className="btn-group btn-group-dark">
+                <button onClick={() => run(false)} disabled={busy} className="btn-lime btn-lime-on-dark disabled:opacity-70">
+                  <span className="inline-flex items-center gap-2">
+                    {busy ? <Loader2 size={15} className="animate-spin" /> : <Play size={14} />}
+                    {busy ? "Settling on Stellar..." : "Send $1.00 API Payment"}
+                  </span>
+                </button>
+                <button onClick={() => run(false)} disabled={busy} className="btn-round" aria-label="Send paid call">
+                  <ArrowRight size={17} />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -272,9 +314,11 @@ export function SimulatorView() {
                     "flex items-center justify-between gap-4 rounded-2xl border px-4 py-3.5 transition-all duration-300 " +
                     (st === "done"
                       ? "border-[#10b981]/40 bg-[#10b981]/10"
-                      : st === "active"
-                      ? "border-[#d5f518] bg-[#d5f518]/10"
-                      : "border-white/10 bg-white/[0.02]")
+                      : st === "blocked"
+                        ? "border-[#ef4444]/60 bg-[#ef4444]/15"
+                        : st === "active"
+                          ? "border-[#d5f518] bg-[#d5f518]/10"
+                          : "border-white/10 bg-white/[0.02]")
                   }
                 >
                   <div className="flex items-center gap-3.5">
@@ -283,20 +327,33 @@ export function SimulatorView() {
                         "mono flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11.5px] font-bold " +
                         (st === "done"
                           ? "bg-[#10b981] text-[#04221a]"
-                          : st === "active"
-                          ? "bg-[#d5f518] text-[#0d0e0d]"
-                          : "bg-white/10 text-[#8b9890]")
+                          : st === "blocked"
+                            ? "bg-[#ef4444] text-white"
+                            : st === "active"
+                              ? "bg-[#d5f518] text-[#0d0e0d]"
+                              : "bg-white/10 text-[#8b9890]")
                       }
                     >
-                      {st === "done" ? <Check size={14} /> : s.n}
+                      {st === "done" ? <Check size={14} /> : st === "blocked" ? <ShieldAlert size={14} /> : s.n}
                     </span>
                     <div>
                       <p className="text-[14.5px] font-semibold text-white">{s.t}</p>
                       <p className="text-[12.5px] text-[#9aa49e]">{s.d}</p>
                     </div>
                   </div>
-                  <span className="mono shrink-0 text-[11px] uppercase tracking-[0.1em] text-[#a6b4ac]">
-                    {st === "done" ? "Confirmed" : st === "active" ? "Running..." : "Pending"}
+                  <span
+                    className={
+                      "mono shrink-0 text-[11px] uppercase tracking-[0.1em] " +
+                      (st === "blocked" ? "font-bold text-[#fca5a5]" : "text-[#a6b4ac]")
+                    }
+                  >
+                    {st === "done"
+                      ? "Confirmed"
+                      : st === "blocked"
+                        ? "Blocked!"
+                        : st === "active"
+                          ? "Running..."
+                          : "Pending"}
                   </span>
                 </div>
               );
@@ -308,6 +365,48 @@ export function SimulatorView() {
               {error}
             </div>
           )}
+
+          {/* Routing Guard Security Intercept Card */}
+          <AnimatePresence>
+            {phase === "blocked" && result?.blocked && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-6 rounded-2xl border border-[#ef4444]/50 bg-[#1f1012] p-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="mono inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#fca5a5]">
+                    <ShieldAlert size={14} className="text-[#ef4444]" />
+                    Routing Guard Blocked Payment &middot; $0.00 USDC Spent
+                  </span>
+                  <span className="mono rounded-full bg-[#ef4444]/20 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#fca5a5]">
+                    ATTACK INTERCEPTED
+                  </span>
+                </div>
+                <p className="mt-2.5 text-[13px] leading-relaxed text-[#fecaca]">
+                  {result.guardReason}
+                </p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-[#10b981]/30 bg-[#10b981]/10 p-3">
+                    <p className="mono inline-flex items-center gap-1 text-[10px] uppercase text-[#6ee7b7]">
+                      <ShieldCheck size={12} /> Committed Soroban Vault
+                    </p>
+                    <p className="mono mt-1 text-[12px] font-bold text-white">
+                      {short(result.expectedVault ?? "", 10, 8)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-[#ef4444]/40 bg-[#ef4444]/15 p-3">
+                    <p className="mono inline-flex items-center gap-1 text-[10px] uppercase text-[#fca5a5]">
+                      <ShieldAlert size={12} /> Rogue 402 payTo Detected
+                    </p>
+                    <p className="mono mt-1 text-[12px] font-bold text-[#fecaca]">
+                      {short(result.observedPayTo ?? "", 10, 8)}
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Live Split Receipt */}
           <AnimatePresence>

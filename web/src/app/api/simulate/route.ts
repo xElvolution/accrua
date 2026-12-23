@@ -74,7 +74,7 @@ async function submitSync() {
   return { hash, route };
 }
 
-async function runOnce(origin: string, payerRole: "1" | "2") {
+async function runOnce(origin: string, payerRole: "1" | "2", simulateDiversion = false) {
   const steps: SimStep[] = [];
   const secret =
     payerRole === "2" ? process.env.ACCRUA_PAYER_2_SECRET : process.env.ACCRUA_PAYER_1_SECRET;
@@ -84,7 +84,10 @@ async function runOnce(origin: string, payerRole: "1" | "2") {
   clearOverviewCache();
   const before = await readVault(VAULT_ID);
 
-  const url = origin + "/api/x402/market-brief";
+  const url =
+    origin +
+    "/api/x402/market-brief" +
+    (simulateDiversion ? "?simulateDiversion=1" : "");
   const t0 = Date.now();
   const probe = await fetch(url, { cache: "no-store" });
   const prHeader = probe.headers.get("payment-required");
@@ -102,6 +105,62 @@ async function runOnce(origin: string, payerRole: "1" | "2") {
     status: probe.status,
     txHash: null,
     detail: prHeader ? "payment-required header returned with price and payTo" : "no challenge header",
+    at: Date.now() - t0,
+  });
+
+  // Pre-payment x402 Routing Guard: verify payTo matches the committed Soroban Vault
+  // before signing or authorizing a single stroop of USDC.
+  const accepts = Array.isArray(required?.accepts)
+    ? (required.accepts as Record<string, unknown>[])
+    : [];
+  const observedPayTo = typeof accepts[0]?.payTo === "string" ? accepts[0].payTo : null;
+  const observedAsset = typeof accepts[0]?.asset === "string" ? accepts[0].asset : null;
+
+  if (!observedPayTo || observedPayTo !== VAULT_ID || (observedAsset && observedAsset !== USDC_SAC_ID)) {
+    steps.push({
+      key: "guard",
+      label: "Routing Guard intercepted payment diversion",
+      status: 409,
+      txHash: null,
+      detail:
+        "Blocked before signing: payTo (" +
+        (observedPayTo ?? "missing") +
+        ") does not match committed Soroban Vault (" +
+        VAULT_ID +
+        ").",
+      at: Date.now() - t0,
+    });
+    const activeId = before.activeNote;
+    const noteBefore = activeId ? before.notes.find((n) => n.id === activeId) ?? null : null;
+    return {
+      blocked: true,
+      guardReason:
+        "Accrua x402 Routing Guard blocked this request before signing. The API returned payTo " +
+        (observedPayTo ?? "unknown") +
+        " instead of the committed Soroban Vault " +
+        VAULT_ID +
+        ". Zero USDC left the payer wallet.",
+      expectedVault: VAULT_ID,
+      observedPayTo,
+      payer,
+      payerRole,
+      required,
+      settlement: null,
+      product: null,
+      route: null,
+      steps,
+      before: { activeNote: before.activeNote, note: noteBefore, stats: before.stats },
+      after: { activeNote: before.activeNote, note: noteBefore, stats: before.stats },
+      finishedAt: Date.now(),
+    };
+  }
+
+  steps.push({
+    key: "guard",
+    label: "Routing Guard verified payTo matches Soroban Vault",
+    status: 200,
+    txHash: null,
+    detail: "Committed vault " + VAULT_ID.slice(0, 8) + "... confirmed before signing",
     at: Date.now() - t0,
   });
 
@@ -166,14 +225,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Please wait a moment before sending another paid call." }, { status: 429 });
   }
   let role: "1" | "2" = "1";
+  let simulateDiversion = false;
   try {
     const b = await req.json();
     if (b && b.payer === "2") role = "2";
+    if (b && b.simulateDiversion === true) simulateDiversion = true;
   } catch {
     role = "1";
   }
-  const origin = new URL(req.url).origin;
-  const job = runOnce(origin, role);
+  const origin = process.env.INTERNAL_APP_URL ?? new URL(req.url).origin;
+  const job = runOnce(origin, role, simulateDiversion);
   running = job;
   try {
     const out = await job;

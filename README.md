@@ -1,93 +1,108 @@
 # Accrua
 
-Sell a slice of your API's future revenue today. The contract pays your backers back from every paid call.
+**Sell a slice of your API's future revenue today.** On-chain revenue-based credit vaults on Stellar Soroban — every customer HTTP 402 (`x402`) USDC payment splits atomically between the API builder and note backers until the fixed repayment cap is reached.
 
-Accrua is revenue based funding for API and data sellers that get paid per call over x402, MPP or plain stablecoin transfers on Stellar. The seller points its payments at its Accrua vault. Backers fund an advance against a revenue note, and from then on every payment that reaches the vault is split at settlement: a take rate goes to note holders pro rata until the repayment cap is reached, and the rest goes to the seller.
+- **Live App (HTTPS):** [https://accrua.ovlelab.com](https://accrua.ovlelab.com)
+- **x402 Vault Manifest:** [https://accrua.ovlelab.com/.well-known/accrua-x402.json](https://accrua.ovlelab.com/.well-known/accrua-x402.json)
+- **Live Safeguards API:** [https://accrua.ovlelab.com/api/safeguards](https://accrua.ovlelab.com/api/safeguards)
+- **Verified Testnet Proof:** [TESTNET_PROOF.md](TESTNET_PROOF.md)
+- **Mentor & Judge Security Brief:** [MENTOR_REVIEW_BRIEF.md](MENTOR_REVIEW_BRIEF.md)
 
-Status: contracts are built, tested and live on Stellar testnet. The web app, x402 seller middleware and buyer agent are the next phase and are not in this repo yet.
+---
 
 ## How it works
 
-1. A seller creates a vault through the factory and sets the vault address as its payment address.
-2. The seller opens a note: raise target, repayment cap (1.10x to 1.30x), take rate, funding window and term.
-3. Backers buy note shares with the settlement asset. When the note fills, the advance goes to the seller in the same transaction.
-4. Payments arrive through `pay` (identified payer) or as plain transfers to the vault address followed by `sync`. The vault keeps the take rate for backers and forwards the rest to the seller immediately.
-5. Backers claim their repayment at any time. The note closes when the cap is reached.
-6. If the funding window closes before the note fills, anyone can expire it and backers refund. The seller can also cancel while funding.
-7. If the term ends before the cap is reached, anyone can flag the note delinquent. While delinquent the take rate steps up by 30 percentage points, capped so the seller always keeps at least 20% of each payment. The seller can later settle it as defaulted.
-8. Each note exposes transparency data: revenue, payment count, distinct payers, largest payer share, direct revenue with unknown payer, and revenue the seller paid itself.
+1. **Deploy Vault:** A seller creates a dedicated `accrua-vault` via `accrua-factory` and commits their canonical x402 API endpoint hash on-chain (`set_endpoint_commitment`).
+2. **Open & Fill Note:** The seller opens a fixed-cap revenue note (`1.10x`–`1.30x` cap, take rate, funding window, term, plus an optional first-loss builder collateral bond up to `50%` via `open_note_bonded`). Backers buy shares in USDC; when filled, the advance transfers atomically to the seller.
+3. **Verify & Split Every x402 Call:** Before paying an `HTTP 402` challenge, the Accrua Routing Guard verifies `payTo` matches the committed Soroban Vault and `/.well-known/accrua-x402.json`. Settled USDC splits atomically (default `80%` seller / `20%` backers).
+4. **Claim Anytime & Auto-Close:** Backers claim pro-rata USDC at any ledger via an `O(1)` cumulative per-share index. Note shares are transferable on-chain. The instant the cap is reached, the note closes, any builder bond returns to the seller, and `100%` of future revenue flows to the seller.
 
-## Contracts
+---
+
+## Threat Model & 3-Layer Diversion Defense
+
+The primary attack vector in uncollateralized revenue-based financing is **payment diversion** (a seller raising upfront USDC and changing their API's `payTo` address mid-note) and **Sybil wash-trading** (faking organic demand across fresh wallets). Accrua mitigates both across three layers:
+
+1. **Cryptographic Client Routing Guard (Pre-Payment Interception):**
+   - Every vault publishes a machine-readable binding at `/.well-known/accrua-x402.json` and commits its SHA-256 endpoint hash on-chain (locked while any note is active via `Error::EndpointLockedWhileActive`).
+   - Clients and agents verify `HTTP 402 payTo === VAULT_ID` before signing. If a rogue API attempts diversion, payment is blocked with `$0.00` spent. Judges can trigger this live in `/app/simulator` using **Test Diversion Guard**.
+2. **First-Loss Builder Bond & Delinquency Slashing (`contracts/vault`):**
+   - Sellers can post up to a `50%` first-loss USDC bond (`open_note_bonded`) held strictly inside `accounted_balance` escrow (never miscounted as revenue).
+   - Repaid cleanly → `100%` of the bond returns atomically to the seller.
+   - Term expires unpaid / diverted → permissionless `mark_delinquent` slashes the bond pro-rata directly into the backer `O(1)` claim pool AND steps up the ongoing take rate by `+30%` (with a `20%` seller operational floor).
+3. **On-Chain + Horizon 1-Hop Sybil Underwriting (`/api/safeguards`):**
+   - On-chain storage tracks `distinct_payers`, `top_payer_share_bps`, `direct_revenue`, and `self_paid_revenue` (`payer == seller`).
+   - `/api/safeguards` pairs on-chain metrics with a live **Horizon 1-hop account creation scan** (`GET /accounts/{payer}/operations?order=asc`) to detect fresh payer wallets funded directly by the seller, computing a transparent `0–100` Vault Trust Score (`Grade A–F`).
+
+---
+
+## Why Stellar Soroban
+
+- **Native Circle USDC SAC:** No ERC-20 `approve`/`transferFrom` two-step UX friction or Permit2 complexity for micro-payments.
+- **Deterministic ~5s Finality & Sub-Cent Fees:** Economically viable for `$0.01–$1.00` AI agent HTTP 402 calls that break legacy ACH/Stripe merchant cash advance rails.
+- **Global Anchor Off-Ramps:** Non-US API and data builders can settle USDC into local fiat through Stellar's anchor network.
+
+---
+
+## Contracts (`contracts/`)
 
 | Contract | Path | Purpose |
 |---|---|---|
 | `accrua-factory` | `contracts/factory` | Deploys one vault per seller from a stored vault Wasm hash and keeps a registry of vaults |
-| `accrua-vault` | `contracts/vault` | Revenue notes, share escrow, settlement split, repayment accounting, refunds, delinquency, transparency |
+| `accrua-vault` | `contracts/vault` | Revenue notes, share escrow, atomic settlement split, `O(1)` claims, first-loss builder bond & slashing, endpoint commitment lock, refunds, delinquency, payer transparency |
 
-Vault modules: `lib.rs` (entry points and routing), `types.rs`, `storage.rs` (instance and persistent storage with TTL bumps), `events.rs`, `errors.rs`, `test.rs`.
+Security invariants:
+- `require_auth` on every seller, backer, and payer mutation; `sync`, `expire_note`, `mark_delinquent`, and reads remain permissionless.
+- Escrow isolation (`accounted_balance`) separates backer deposits, unclaimed yield, and builder bonds from incoming revenue.
+- Checked arithmetic throughout with `overflow-checks = true` preserved in release Wasm builds.
 
-Security properties:
-- `require_auth` on every seller, backer and payer action. `sync`, `expire_note`, `mark_delinquent` and reads are permissionless.
-- The vault tracks what it owes backers (`accounted_balance`). Anything above that is new revenue, so funding escrow can never be routed as revenue.
-- Repayment uses a cumulative per share index, so claims are O(1) and rounding dust is carried forward, never overpaid.
-- All arithmetic is checked, and release builds keep overflow checks on.
+---
 
-## Testnet
+## Live Stellar Testnet Deployment (Protocol 30)
 
-See [TESTNET_PROOF.md](TESTNET_PROOF.md) for contract IDs and transaction hashes.
+See [TESTNET_PROOF.md](TESTNET_PROOF.md) for all 18+ verified Horizon transaction hashes across Scenarios 1 (repaid), 2 (cancelled/refunded), and 3 (delinquent step-up).
 
-- Factory: `CBVDJDC7TL5IR3C2ZMKSTJR25PS3DMBKDKD36W3EOK6EGN5FCMRMV4PK`
-- Seller vault: `CACR5LWSHDKEO23QNA3OBKYMLK6YD4F6SWUKVHSCG5VQSHAU7J4WO657`
-- Test USDC SAC: `CCGDGP52FMEDB6JOQGLAWYKAMR6OTYARZ2D73R6QKXJRCJGE6S2V2J65`
+- **Factory:** `CBVDJDC7TL5IR3C2ZMKSTJR25PS3DMBKDKD36W3EOK6EGN5FCMRMV4PK`
+- **Seller Vault:** `CACR5LWSHDKEO23QNA3OBKYMLK6YD4F6SWUKVHSCG5VQSHAU7J4WO657`
+- **Test USDC SAC:** `CCGDGP52FMEDB6JOQGLAWYKAMR6OTYARZ2D73R6QKXJRCJGE6S2V2J65`
 
-## How to run
+---
 
-Requirements: Rust stable with the `wasm32v1-none` target, and Stellar CLI 30 or newer.
+## Web App & x402 Gateway (`web/`)
 
+Built with Next.js 16, React 19, Tailwind CSS 4, `@x402/core`, `@x402/stellar`, and Freighter signing.
+
+- `/` — Marketing landing page with live Stellar Testnet figures, interactive split walkthrough, and protocol FAQ
+- `/app/vaults` — Builder/Backer Overview dashboard, live 80/20 split chart, **Underwriting & Routing Guard (Trust Grade A–F)**, and On-Chain Verification
+- `/app/simulator` — Live x402 Pay API terminal with **5-stage pipeline**, **Test Diversion Guard** attack simulator, one-click Testnet Demo Payers, and Freighter direct signing
+- `/app/notes` — Issue notes (with protocol-enforced `1.10x–1.30x` cap slider + live **Implied APR**), fund notes, claim USDC, and refund escrow
+- `/app/activity` — Live contract event ledger plus verified Testnet proof runs
+- `/.well-known/accrua-x402.json` — Machine-readable vault routing commitment manifest
+- `/api/safeguards` — Live HTTP 402 routing verification + Horizon 1-hop Sybil scan + Trust Score JSON
+
+---
+
+## Build, Test & Deploy
+
+### Smart Contracts
 ```bash
-# tests
-cargo test --workspace
-
-# build Wasm
 stellar contract build
+cargo test --workspace
 ```
 
-Deploy to testnet:
-
+### Web App (Local)
 ```bash
-stellar keys generate --fund deployer --network testnet
-stellar contract upload --wasm target/wasm32v1-none/release/accrua_vault.wasm --source-account deployer --network testnet
-stellar contract upload --wasm target/wasm32v1-none/release/accrua_factory.wasm --source-account deployer --network testnet
-stellar contract deploy --wasm-hash <FACTORY_WASM_HASH> --source-account deployer --network testnet -- --admin <ADMIN_ADDRESS> --vault_wasm_hash <VAULT_WASM_HASH>
-stellar contract invoke --id <FACTORY_ID> --source-account seller --network testnet -- create_vault --seller <SELLER_ADDRESS> --asset <SAC_ADDRESS>
-```
-
-No secrets are stored in this repo.
-
-
-## Web app and x402 gateway
-
-The app lives in `web/` (Next.js 16, React 19, Tailwind 4). It reads the factory and seller vault from Stellar testnet RPC, signs note actions with Freighter, and runs a real x402 paid endpoint whose revenue lands in the seller vault.
-
-Pages:
-
-- `/` landing page with live testnet figures
-- `/vaults` live vault and note state: active notes, funded principal, repayment cap, revenue share, paid so far, repayment progress, delinquency status, Stellar Expert links
-- `/simulator` live x402 flow: HTTP 402, Stellar USDC settlement to the vault, vault sync split between backers and seller, tx hashes and repayment meter
-- `/notes` seller opens a note, backer buys shares, claim and refund, all signed in Freighter, with testnet funding steps
-- `/activity` live contract events plus the recorded testnet runs
-
-Server env (never committed), for the simulator only:
-
-- `ACCRUA_PAYER_1_SECRET`, `ACCRUA_PAYER_2_SECRET`: testnet payer keys that sign x402 payments
-- `ACCRUA_DEPLOYER_SECRET`: key that submits the permissionless vault sync
-
-Run locally:
-
-```
 cd web
-npm install
+npm ci
 npm run build
 cp -r .next/static .next/standalone/.next/static
-PORT=4124 HOSTNAME=0.0.0.0 node .next/standalone/server.js
+PORT=4110 HOSTNAME=127.0.0.1 NEXT_PUBLIC_APP_URL=https://accrua.ovlelab.com INTERNAL_APP_URL=http://127.0.0.1:4110 node .next/standalone/server.js
 ```
+
+### HTTPS Production Setup (`https://accrua.ovlelab.com`)
+Run the included Caddy TLS setup script on your VPS (after pointing DNS `A` record `accrua.ovlelab.com -> 104.237.13.206`):
+```bash
+chmod +x deploy/setup-https.sh
+./deploy/setup-https.sh
+```
+No secrets are stored in this repository. Server-only demo payer keys (`ACCRUA_PAYER_1_SECRET`, `ACCRUA_PAYER_2_SECRET`, `ACCRUA_DEPLOYER_SECRET`) remain in the server environment only.

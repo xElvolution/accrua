@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Accrua v2 — Investor &amp; Technical Overview</title>
+  <style>
+    :root {
+      --bg: #f6f7f4;
+      --ink: #0d1210;
+      --muted: #525d57;
+      --hair: #dde3de;
+      --emerald: #0a5c40;
+      --emerald-soft: #eaf7f1;
+      --dark: #0a1410;
+      --lime: #d5f518;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #e9ece8;
+      color: var(--ink);
+      line-height: 1.5;
+    }
+    .page {
+      width: 210mm;
+      min-height: 297mm;
+      margin: 18px auto;
+      background: #ffffff;
+      padding: 18mm 18mm 16mm;
+      box-shadow: 0 12px 40px rgba(10, 20, 16, 0.12);
+      position: relative;
+      page-break-after: always;
+    }
+    .page.cover {
+      background: radial-gradient(circle at 80% 18%, #0d4a34 0%, #071b13 48%, #060b09 100%);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 2px solid var(--emerald);
+      padding-bottom: 8px;
+      margin-bottom: 18px;
+    }
+    .cover .top-bar { border-bottom: 1px solid rgba(255,255,255,0.16); color: #9fc7b5; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 0.04em; }
+    .logo {
+      width: 28px; height: 28px; border-radius: 7px;
+      background: #10b981; color: #052016;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 15px;
+    }
+    .pill {
+      display: inline-block; padding: 5px 12px; border-radius: 999px;
+      font-size: 11px; font-weight: 600;
+      border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.06);
+      color: #d6efe3; margin-right: 8px; margin-bottom: 8px;
+    }
+    .pill.live { background: #10b981; color: #042117; border-color: #10b981; font-weight: 700; }
+    h1 { font-size: 44px; line-height: 1.06; letter-spacing: -0.035em; margin: 14px 0 18px; }
+    h2 { font-size: 24px; line-height: 1.18; letter-spacing: -0.025em; margin: 6px 0 10px; }
+    h3 { font-size: 14.5px; margin: 0 0 8px; }
+    .eyebrow {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--emerald); font-weight: 700;
+    }
+    .cover .eyebrow { color: var(--lime); }
+    .lead { font-size: 15px; color: var(--muted); margin: 0 0 18px; }
+    .cover .lead { font-size: 17px; color: #bfd6cb; max-width: 92%; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 24px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .metric-card {
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.14);
+      border-top: 2px solid #10b981; border-radius: 12px; padding: 14px;
+    }
+    .metric-card .val { font-size: 22px; font-weight: 800; color: #ffffff; margin-bottom: 4px; }
+    .metric-card .lbl { font-size: 11px; color: #a7c4b7; line-height: 1.4; }
+    .card {
+      border: 1px solid var(--hair); background: #fafbf9; border-radius: 12px; padding: 14px 16px;
+    }
+    .card.green { background: var(--emerald-soft); border-color: #b7e4ce; }
+    .card.dark { background: #0c1713; color: #e8f3ed; border-color: #1c352a; }
+    .card.dark h3 { color: var(--lime); }
+    .card.dark p, .card.dark li { color: #c4dbd0; }
+    ul { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; }
+    li { margin-bottom: 6px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+    th { background: #0d1411; color: #ffffff; text-align: left; padding: 9px 10px; font-weight: 600; }
+    td { border-bottom: 1px solid var(--hair); padding: 9px 10px; vertical-align: top; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px; background: rgba(10, 92, 64, 0.08);
+      padding: 1px 5px; border-radius: 4px; color: var(--emerald);
+    }
+    .card.dark code { background: rgba(213, 245, 24, 0.12); color: var(--lime); }
+    .callout {
+      margin-top: 14px; padding: 12px 14px; border-radius: 10px;
+      border-left: 4px solid var(--emerald); background: var(--emerald-soft);
+      font-size: 12px;
+    }
+    .footer {
+      position: absolute; bottom: 10mm; left: 18mm; right: 18mm;
+      display: flex; justify-content: space-between; font-size: 10.5px;
+      color: var(--muted); border-top: 1px solid var(--hair); padding-top: 8px;
+    }
+    .cover .footer { color: #87a698; border-top-color: rgba(255,255,255,0.14); }
+    @media print {
+      body { background: #ffffff; }
+      .page { margin: 0; box-shadow: none; width: auto; min-height: 287mm; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- PAGE 1: COVER -->
+  <section class="page cover">
+    <div>
+      <div class="top-bar">
+        <span class="brand"><span class="logo">A</span> ACCRUA</span>
+        <span>INVESTOR &amp; TECHNICAL OVERVIEW · V2</span>
+      </div>
+      <div style="margin-top: 46px;">
+        <div class="eyebrow">STELLAR FULL ORBIT HACKATHON | REVENUE-BASED FINANCING PROTOCOL</div>
+        <h1>Sell a slice of your API’s<br/>future revenue today.</h1>
+        <p class="lead">
+          On-chain revenue-based credit vaults on Stellar Soroban. API and AI-agent builders raise upfront USDC working capital without equity dilution, while every verified customer x402 payment splits atomically on-chain until the fixed note cap is repaid.
+        </p>
+        <div style="margin-top: 20px;">
+          <span class="pill live">Live HTTPS: https://accrua.ovlelab.com</span>
+          <span class="pill">Stellar Testnet (Protocol 30)</span>
+          <span class="pill">Atomic 80/20 x402 USDC Split</span>
+          <span class="pill">3-Layer Diversion &amp; Sybil Defense</span>
+        </div>
+        <div class="grid-4">
+          <div class="metric-card">
+            <div class="val">80 / 20</div>
+            <div class="lbl">Default atomic settlement split (builder / backers) per x402 API call</div>
+          </div>
+          <div class="metric-card">
+            <div class="val">1.10x–1.30x</div>
+            <div class="lbl">Fixed repayment cap over 30–90d terms with zero equity dilution</div>
+          </div>
+          <div class="metric-card">
+            <div class="val">3-Layer</div>
+            <div class="lbl">Routing Guard + First-Loss Builder Bond + 1-Hop Horizon Sybil Scan</div>
+          </div>
+          <div class="metric-card">
+            <div class="val">O(1)</div>
+            <div class="lbl">Cumulative per-share index for gas-bounded pro-rata backer claims</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="footer">
+      <span>Prepared by Elvolution | December 2026</span>
+      <span>Live: https://accrua.ovlelab.com · GitHub: github.com/xElvolution/accrua</span>
+    </div>
+  </section>
+
+  <!-- PAGE 2: PROBLEM, THESIS & WHY STELLAR -->
+  <section class="page">
+    <div class="top-bar">
+      <span class="brand" style="color:var(--ink);"><span class="logo" style="width:18px;height:18px;font-size:11px;">A</span> Accrua</span>
+      <span>01 | EXECUTIVE SUMMARY &amp; WHY STELLAR</span>
+    </div>
+    <div class="eyebrow">01 / PROBLEM &amp; ECOSYSTEM FIT</div>
+    <h2>API and AI-agent builders earn per call, yet capital still runs on equity and bank debt.</h2>
+    <p class="lead">
+      Pay-per-call APIs, LLM inference gateways, and data feeds using HTTP 402 (x402) generate predictable cash flow from day one—but $0.01–$1.00 micropayments break legacy Stripe/Plaid/ACH revenue-based lenders.
+    </p>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Why Existing Capital Workflows Break</h3>
+        <ul>
+          <li><strong>Dilutive early equity:</strong> Profitable API builders sell 15%–25% of their company just to fund GPU compute or data licenses.</li>
+          <li><strong>Manual off-chain RBF:</strong> Monthly ACH sweeps and bank scraping fail for global or agent-native APIs.</li>
+          <li><strong>Opaque revenue quality:</strong> Legacy lenders cannot cryptographically verify whether revenue is organic or self-paid wash volume.</li>
+        </ul>
+      </div>
+      <div class="card green">
+        <h3>The Accrua Thesis</h3>
+        <ul>
+          <li><strong>Move the waterfall into the payment rail:</strong> Every verified $1.00 x402 call splits atomically at settlement ($0.80 builder / $0.20 backers).</li>
+          <li><strong>Fixed cap, zero dilution:</strong> 1.10x–1.30x cap closes cleanly once met, returning 100% of ongoing cash flow to the builder.</li>
+          <li><strong>Verifiable routing &amp; underwriting:</strong> Clients verify <code>payTo</code> before signing, while backers audit live Trust Grades.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card dark" style="margin-top: 14px;">
+      <h3>Why Stellar Soroban (vs. EVM / Base)?</h3>
+      <div class="grid-3" style="margin-top: 8px;">
+        <div>
+          <strong style="color:#ffffff;font-size:12.5px;">Native USDC SAC</strong>
+          <p style="font-size:11.5px;margin:4px 0 0;">No ERC-20 <code>approve</code>/<code>transferFrom</code> friction or Permit2 hacks—native Stellar Asset Contract transfers settle cleanly per API call.</p>
+        </div>
+        <div>
+          <strong style="color:#ffffff;font-size:12.5px;">~5s Finality &amp; Sub-Cent Fees</strong>
+          <p style="font-size:11.5px;margin:4px 0 0;">Deterministic ~5-second ledger finality and fractional-cent fees keep $0.01–$1.00 AI agent micropayments economically viable.</p>
+        </div>
+        <div>
+          <strong style="color:#ffffff;font-size:12.5px;">Global Anchor Off-Ramps</strong>
+          <p style="font-size:11.5px;margin:4px 0 0;">Global API founders outside the US can off-ramp USDC working capital into local currency via Stellar’s anchor ecosystem.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout">
+      <strong>Verification Standard:</strong> All contract IDs, Wasm hashes, and lifecycle figures come directly from live Stellar Testnet (Protocol 30) transactions in <code>TESTNET_PROOF.md</code>. No user, TVL, or mainnet volume numbers are fabricated.
+    </div>
+
+    <div class="footer">
+      <span>Accrua v2 | Investor &amp; Technical Overview</span>
+      <span>Page 2 of 4</span>
+    </div>
+  </section>
+
+  <!-- PAGE 3: THREAT MODEL & 3-LAYER SAFEGUARDS -->
+  <section class="page">
+    <div class="top-bar">
+      <span class="brand" style="color:var(--ink);"><span class="logo" style="width:18px;height:18px;font-size:11px;">A</span> Accrua</span>
+      <span>02 | THREAT MODEL &amp; SECURITY ARCHITECTURE</span>
+    </div>
+    <div class="eyebrow">02 / THREAT MODEL &amp; SAFEGUARDS</div>
+    <h2>3-Layer Defense Against Payment Diversion &amp; Sybil Wash-Trading.</h2>
+    <p class="lead">
+      Smart contracts enforce atomic splits once USDC enters the vault—Accrua pairs audit-ready Soroban contracts with cryptographic client verification and economic skin-in-the-game to neutralize off-chain diversion.
+    </p>
+
+    <div class="grid-3">
+      <div class="card green">
+        <div class="eyebrow">Layer 1 · Pre-Payment</div>
+        <h3 style="margin-top:4px;">x402 Client Routing Guard</h3>
+        <p style="font-size:12px;margin:0;">
+          Each vault publishes <code>/.well-known/accrua-x402.json</code> and locks its SHA-256 endpoint hash on-chain while a note is active (<code>set_endpoint_commitment</code>). Before signing any HTTP 402 invoice, clients verify <code>payTo === VAULT_ID</code>—blocking rogue redirects with <strong>$0.00 spent</strong>.
+        </p>
+      </div>
+      <div class="card">
+        <div class="eyebrow">Layer 2 · Economic</div>
+        <h3 style="margin-top:4px;">First-Loss Builder Bond</h3>
+        <p style="font-size:12px;margin:0;">
+          Via <code>open_note_bonded</code>, builders escrow up to 50% first-loss collateral inside <code>accounted_balance</code>. Repay cleanly → 100% bond returns automatically. Go delinquent or divert traffic → permissionless <code>mark_delinquent</code> slashes the bond pro-rata into the backer O(1) claim pool plus a +30% take-rate step-up.
+        </p>
+      </div>
+      <div class="card">
+        <div class="eyebrow">Layer 3 · Telemetry</div>
+        <h3 style="margin-top:4px;">1-Hop Horizon Sybil Scan</h3>
+        <p style="font-size:12px;margin:0;">
+          On-chain storage flags <code>self_paid_revenue</code> (<code>payer == seller</code>) and top-payer share. <code>/api/safeguards</code> layers live Horizon account-creation provenance checks to detect fresh payer wallets funded by the seller, publishing an auditable <strong>Trust Grade (A–F)</strong>.
+        </p>
+      </div>
+    </div>
+
+    <h3 style="margin-top: 18px;">Audit-Ready Soroban Smart Contract Registry (Stellar Testnet Protocol 30)</h3>
+    <table>
+      <thead>
+        <tr><th>Component</th><th>Verified Location / Contract ID</th><th>Proof &amp; Invariant</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Accrua Factory</strong></td>
+          <td><code>CBVDJDC7TL5IR3C2ZMKSTJR25PS3DMBKDKD36W3EOK6EGN5FCMRMV4PK</code></td>
+          <td>Wasm <code>3852406b...6b44</code> · Deploys 1 vault per seller</td>
+        </tr>
+        <tr>
+          <td><strong>Seller Revenue Vault</strong></td>
+          <td><code>CACR5LWSHDKEO23QNA3OBKYMLK6YD4F6SWUKVHSCG5VQSHAU7J4WO657</code></td>
+          <td>Wasm <code>584c463e...45f3</code> · Escrow isolation via <code>accounted_balance</code></td>
+        </tr>
+        <tr>
+          <td><strong>Test USDC SAC</strong></td>
+          <td><code>CCGDGP52FMEDB6JOQGLAWYKAMR6OTYARZ2D73R6QKXJRCJGE6S2V2J65</code></td>
+          <td>Issuer <code>GDT7BO3T...YIL42M</code> · Verified against Horizon Testnet</td>
+        </tr>
+        <tr>
+          <td><strong>Live Web App &amp; Manifest</strong></td>
+          <td><code>https://accrua.ovlelab.com</code><br/><code>/.well-known/accrua-x402.json</code></td>
+          <td>Live x402 endpoint, Diversion Guard demo &amp; <code>/api/safeguards</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="footer">
+      <span>Accrua v2 | Investor &amp; Technical Overview</span>
+      <span>Page 3 of 4</span>
+    </div>
+  </section>
+
+  <!-- PAGE 4: UNIT ECONOMICS, STATUS & ROADMAP -->
+  <section class="page">
+    <div class="top-bar">
+      <span class="brand" style="color:var(--ink);"><span class="logo" style="width:18px;height:18px;font-size:11px;">A</span> Accrua</span>
+      <span>03 | UNIT ECONOMICS, LIVE PROOF &amp; ROADMAP</span>
+    </div>
+    <div class="eyebrow">03 / UNIT ECONOMICS &amp; EXECUTION</div>
+    <h2>Short-duration (30–90 day) cash-flow yield with aligned protocol fees.</h2>
+    <p class="lead">
+      Accrua operates as lightweight credit infrastructure without balance-sheet principal risk—monetizing funded originations, atomic split settlements, and secondary share liquidity.
+    </p>
+
+    <table>
+      <thead>
+        <tr><th>Metric (Illustrative 1,000 USDC Note · 60-Day Target Term)</th><th>Value</th><th>Participant Impact</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Funded Principal</td><td><code>1,000.00 USDC</code></td><td>Transferred atomically to builder on fill</td></tr>
+        <tr><td>Fixed Repayment Cap (1.20x · 20% take rate)</td><td><code>1,200.00 USDC</code></td><td>20% gross return (~122% annualized at 60d; ~81% at 90d)</td></tr>
+        <tr><td>Required Gross x402 API Revenue</td><td><code>6,000.00 USDC</code></td><td>Builder retains 4,800.00 USDC during repayment, 100% after cap</td></tr>
+        <tr><td>Optional First-Loss Builder Bond (15%)</td><td><code>150.00 USDC</code></td><td>Returned 100% on clean repayment; slashed to backers on delinquency</td></tr>
+        <tr><td>Protocol Fee Capture (1.0% origination + 35 bps split)</td><td><code>14.20 USDC</code></td><td>1.42% blended protocol take on funded principal</td></tr>
+      </tbody>
+    </table>
+
+    <div class="grid-3" style="margin-top: 16px;">
+      <div class="card green">
+        <div class="eyebrow">Phase 1 · Complete (Dec 2026)</div>
+        <ul style="padding-left:15px;">
+          <li>Soroban Factory &amp; Vault live on Testnet (18+ verified Horizon txs).</li>
+          <li>Vault v2 First-Loss Bond + Endpoint Lock contracts &amp; unit tests.</li>
+          <li>HTTPS app at <code>accrua.ovlelab.com</code> with live x402 Routing Guard &amp; 1-Hop Sybil Trust Score.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="eyebrow">Phase 2 · Q1 2027</div>
+        <ul style="padding-left:15px;">
+          <li>Independent Soroban smart contract security audit.</li>
+          <li>Open-source <code>@accrua/x402-middleware</code> NPM package with built-in Routing Guard.</li>
+          <li>Progressive credit tiering from 30-day verified vault history.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="eyebrow">Phase 3 · Q2 2027</div>
+        <ul style="padding-left:15px;">
+          <li>Stellar Mainnet launch with Circle native USDC SAC.</li>
+          <li>Curated multi-note liquidity vaults for credit funds &amp; DAOs.</li>
+          <li>Secondary order book for transferable revenue note shares.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card dark" style="margin-top: 18px; display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <h3 style="margin-bottom:4px;">Builder &amp; Verification Links</h3>
+        <p style="font-size:12px;margin:0;">Built by <strong>Elvolution</strong> (GitHub: <code>@xElvolution</code> · X: <code>@0xElvolution</code> · Portfolio: <code>elvolution.xyz</code>) for the Stellar Full Orbit Hackathon.</p>
+      </div>
+      <div style="text-align:right;font-size:11.5px;color:#b7e4ce;">
+        <div><code>https://accrua.ovlelab.com</code></div>
+        <div style="margin-top:3px;"><code>github.com/xElvolution/accrua</code></div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>Accrua v2 | Investor &amp; Technical Overview</span>
+      <span>Page 4 of 4</span>
+    </div>
+  </section>
+
+</body>
+</html>

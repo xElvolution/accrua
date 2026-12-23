@@ -77,6 +77,55 @@ export interface OverviewData {
   fetchedAt: number;
 }
 
+export interface RoutingCheck {
+  status: "verified" | "diverted" | "unreachable";
+  expectedVault: string;
+  observedPayTo: string | null;
+  expectedAsset: string;
+  observedAsset: string | null;
+  endpointUrl: string;
+  endpointSha256: string;
+  simulatedDiversion: boolean;
+  checkedAt: number;
+  reason: string;
+}
+
+export interface SybilPayerDetail {
+  payer: string;
+  funder: string | null;
+  fundedBySeller: boolean;
+  createdAt: string | null;
+}
+
+export interface SybilCheck {
+  status: "clean" | "warning" | "no_payers";
+  checkedPayers: number;
+  flaggedSybilPayers: string[];
+  sharedFunderCluster: number;
+  details: SybilPayerDetail[];
+}
+
+export interface TrustFactor {
+  key: string;
+  label: string;
+  score: number;
+  max: number;
+  status: "pass" | "warn" | "fail";
+  detail: string;
+}
+
+export interface SafeguardsReport {
+  vaultId: string;
+  seller: string;
+  grade: "A" | "B+" | "B" | "C" | "D" | "F";
+  score: number;
+  routing: RoutingCheck;
+  sybil: SybilCheck;
+  factors: TrustFactor[];
+  manifestUrl: string;
+  checkedAt: number;
+}
+
 export function usdc(v: string | number | null | undefined, digits = 2) {
   if (v === null || v === undefined) return "0";
   const n = Number(v) / 1e7;

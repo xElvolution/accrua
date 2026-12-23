@@ -14,6 +14,14 @@ const ALLOWED: Record<string, Record<string, Kind>> = {
     funding_window_secs: "u64",
     term_secs: "u64",
   },
+  ["vault:open_note_bonded"]: {
+    raise_target: "i128",
+    cap_bps: "u32",
+    take_rate_bps: "u32",
+    funding_window_secs: "u64",
+    term_secs: "u64",
+    bond_bps: "u32",
+  },
   ["vault:buy_shares"]: { backer: "address", note_id: "u32", amount: "i128" },
   ["vault:cancel_note"]: { note_id: "u32" },
   ["vault:refund"]: { backer: "address", note_id: "u32" },
@@ -55,6 +63,12 @@ function friendly(msg: string) {
     "13": "Nothing to claim or refund for this account.",
     "14": "This note is not refundable.",
     "15": "Not enough note shares.",
+    "16": "Cannot transfer shares to the same address.",
+    "17": "Arithmetic overflow.",
+    "18": "This note is already settled as defaulted.",
+    "19": "This note is already flagged delinquent.",
+    "20": "Builder bond must be between 0% and 50%.",
+    "21": "API endpoint commitment is locked while a note is active.",
   };
   return map[m[1]] ?? "Contract error #" + m[1];
 }

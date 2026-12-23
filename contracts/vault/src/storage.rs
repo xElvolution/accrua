@@ -1,4 +1,4 @@
-use soroban_sdk::{Address, Env};
+use soroban_sdk::{Address, BytesN, Env};
 
 use crate::types::{Config, DataKey, Note, Position, SellerStats};
 
@@ -15,6 +15,7 @@ enum InstanceKey {
     Accounted,
     Stats,
     LastPaymentAt,
+    EndpointCommitment,
 }
 
 pub fn bump_instance(env: &Env) {
@@ -107,6 +108,18 @@ pub fn set_last_payment_at(env: &Env, ts: u64) {
     env.storage()
         .instance()
         .set(&InstanceKey::LastPaymentAt, &ts);
+}
+
+pub fn endpoint_commitment(env: &Env) -> Option<BytesN<32>> {
+    env.storage()
+        .instance()
+        .get(&InstanceKey::EndpointCommitment)
+}
+
+pub fn set_endpoint_commitment(env: &Env, hash: &BytesN<32>) {
+    env.storage()
+        .instance()
+        .set(&InstanceKey::EndpointCommitment, hash);
 }
 
 pub fn get_note(env: &Env, id: u32) -> Option<Note> {

@@ -20,3 +20,7 @@ export const USDC_DECIMALS = 7;
 export const X402_FACILITATOR_URL =
   process.env.X402_FACILITATOR_URL ?? "https://www.x402.org/facilitator";
 export const X402_PRICE_STROOPS = process.env.X402_PRICE_STROOPS ?? "10000000";
+
+export const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://accrua.ovlelab.com";
+export const CANONICAL_API_PATH = "/api/x402/market-brief";
+export const CANONICAL_API_URL = APP_URL + CANONICAL_API_PATH;

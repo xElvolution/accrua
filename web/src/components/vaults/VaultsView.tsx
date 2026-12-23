@@ -10,18 +10,19 @@ import {
   Coins,
   ExternalLink,
   Loader2,
+  RefreshCw,
   Search,
   Send,
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageHead } from "../PageHead";
 import { StatusPill } from "../StatusPill";
 import { useOverview } from "../useOverview";
 import { AnimatedNumber } from "./AnimatedNumber";
 import { RevenueSplitChart } from "./RevenueSplitChart";
-import { accountUrl, contractUrl, short, txUrl, usdc } from "@/lib/types";
+import { accountUrl, contractUrl, short, txUrl, usdc, type SafeguardsReport } from "@/lib/types";
 
 type RoleMode = "builder" | "backer";
 type NoteFilter = "all" | "repaying" | "closed";
@@ -39,7 +40,31 @@ export function VaultsView() {
   const [sortBy, setSortBy] = useState<"newest" | "cap">("newest");
   const [expandedNote, setExpandedNote] = useState<number | null>(null);
   const [verifyOpen, setVerifyOpen] = useState(false);
+  const [safeguards, setSafeguards] = useState<SafeguardsReport | null>(null);
+  const [safeguardsBusy, setSafeguardsBusy] = useState(false);
+  const [safeguardsOpen, setSafeguardsOpen] = useState(false);
   const [paying, setPaying] = useState(false);
+
+  const loadSafeguards = useCallback(async (simulateDiversion = false) => {
+    setSafeguardsBusy(true);
+    try {
+      const r = await fetch(
+        "/api/safeguards" + (simulateDiversion ? "?simulateDiversion=1" : ""),
+        { cache: "no-store" },
+      );
+      if (r.ok) {
+        setSafeguards((await r.json()) as SafeguardsReport);
+      }
+    } catch {
+      // ignore transient network errors
+    } finally {
+      setSafeguardsBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSafeguards(false);
+  }, [loadSafeguards]);
   const [payNotice, setPayNotice] = useState<{
     kind: "ok" | "err";
     text: string;
@@ -116,7 +141,7 @@ export function VaultsView() {
         toSeller: toS,
         toBackers: toB,
       });
-      await refresh();
+      await Promise.all([refresh(), loadSafeguards(false)]);
     } catch (e) {
       setPayNotice({
         kind: "err",
@@ -526,6 +551,160 @@ export function VaultsView() {
                   </p>
                 )}
               </div>
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border border-[var(--hair)] bg-[var(--surface)] shadow-[0_2px_12px_rgba(10,18,14,0.03)]">
+              <div className="p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    {safeguards?.routing.status === "diverted" ? (
+                      <ShieldAlert size={16} className="text-[#ef4444]" />
+                    ) : (
+                      <ShieldCheck size={16} className="text-[#10b981]" />
+                    )}
+                    <h2 className="text-[15px] font-bold tracking-tight text-[var(--ink)]">
+                      Underwriting &amp; Routing Guard
+                    </h2>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {safeguards && (
+                      <span
+                        className={
+                          "mono rounded-full px-2.5 py-0.5 text-[11.5px] font-bold " +
+                          (safeguards.routing.status === "diverted"
+                            ? "bg-[#fef2f2] text-[#b91c1c]"
+                            : "bg-[#ecfdf5] text-[#065f46]")
+                        }
+                      >
+                        Grade {safeguards.grade} &middot; {safeguards.score}/100
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => loadSafeguards(false)}
+                      disabled={safeguardsBusy}
+                      className="rounded-lg p-1.5 text-[var(--muted)] transition-colors hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]"
+                      aria-label="Re-run live safeguards audit"
+                    >
+                      <RefreshCw size={13} className={safeguardsBusy ? "animate-spin" : ""} />
+                    </button>
+                  </div>
+                </div>
+
+                {safeguards ? (
+                  <>
+                    <div className="mt-3.5 grid grid-cols-2 gap-2.5 text-[12px]">
+                      <div className="rounded-xl border border-[var(--hair)] bg-[var(--surface-soft)] p-3">
+                        <p className="text-[var(--muted)]">x402 payTo Binding</p>
+                        <p
+                          className={
+                            "mt-1 font-semibold " +
+                            (safeguards.routing.status === "diverted"
+                              ? "text-[#ef4444]"
+                              : "text-[var(--emerald-text)]")
+                          }
+                        >
+                          {safeguards.routing.status === "verified"
+                            ? "Verified on Vault"
+                            : safeguards.routing.status === "diverted"
+                              ? "Diversion Detected!"
+                              : "Probing..."}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-[var(--hair)] bg-[var(--surface-soft)] p-3">
+                        <p className="text-[var(--muted)]">1-Hop Sybil Scan</p>
+                        <p
+                          className={
+                            "mt-1 font-semibold " +
+                            (safeguards.sybil.status === "warning"
+                              ? "text-[#d97706]"
+                              : "text-[var(--emerald-text)]")
+                          }
+                        >
+                          {safeguards.sybil.status === "warning"
+                            ? safeguards.sybil.flaggedSybilPayers.length + " Flagged"
+                            : "Clean (0 Seller-Funded)"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSafeguardsOpen((o) => !o)}
+                        className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--grey)] hover:text-[var(--ink)]"
+                      >
+                        {safeguardsOpen ? "Hide breakdown" : "Inspect 5 trust signals"}
+                        <ChevronDown
+                          size={13}
+                          className={"transition-transform duration-200 " + (safeguardsOpen ? "rotate-180" : "")}
+                        />
+                      </button>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            loadSafeguards(safeguards.routing.status !== "diverted")
+                          }
+                          disabled={safeguardsBusy}
+                          className="mono text-[11px] font-semibold text-[#d97706] hover:underline"
+                        >
+                          {safeguards.routing.status === "diverted"
+                            ? "Restore Normal"
+                            : "Simulate Diversion"}
+                        </button>
+                        <a
+                          href="/.well-known/accrua-x402.json"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mono inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--emerald-text)] hover:underline"
+                        >
+                          Manifest <ExternalLink size={10} />
+                        </a>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <p className="mt-3 text-[12.5px] text-[var(--grey)]">
+                    Verifying live HTTP 402 payTo destination &amp; Horizon 1-hop payer provenance...
+                  </p>
+                )}
+              </div>
+
+              <AnimatePresence initial={false}>
+                {safeguardsOpen && safeguards && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.24 }}
+                    className="overflow-hidden border-t border-[var(--hair)] bg-[var(--surface-soft)]"
+                  >
+                    <div className="space-y-2.5 p-4 text-[12px]">
+                      {safeguards.factors.map((f) => (
+                        <div key={f.key} className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-[var(--ink)]">{f.label}</p>
+                            <p className="text-[11.5px] text-[var(--muted)]">{f.detail}</p>
+                          </div>
+                          <span
+                            className={
+                              "mono shrink-0 font-semibold " +
+                              (f.status === "pass"
+                                ? "text-[var(--emerald-text)]"
+                                : f.status === "fail"
+                                  ? "text-[#ef4444]"
+                                  : "text-[#d97706]")
+                            }
+                          >
+                            {f.score}/{f.max}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
             <div className="overflow-hidden rounded-2xl border border-[var(--hair)] bg-[var(--surface)]">

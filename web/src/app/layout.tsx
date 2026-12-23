@@ -17,9 +17,18 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "https://accrua.ovlelab.com"),
   title: "Accrua | Turn x402 API revenue into instant liquidity on Stellar",
   description:
     "Institutional revenue-based financing for paid APIs. Raise USDC against future x402 call revenue with automatic on-chain Soroban vault splits.",
+  openGraph: {
+    title: "Accrua | Sell a slice of your API's future revenue today",
+    description:
+      "On-chain revenue-based credit vaults on Stellar Soroban with atomic 80/20 x402 USDC splits and verifiable payTo routing guards.",
+    url: "https://accrua.ovlelab.com",
+    siteName: "Accrua",
+    type: "website",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

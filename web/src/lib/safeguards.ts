@@ -61,7 +61,7 @@ export async function verifyX402Routing(
         observedAsset,
         endpointUrl,
         endpointSha256,
-        simulatedDiversion,
+        simulatedDiversion: simulateDiversion,
         checkedAt,
         reason: "Endpoint did not return a valid HTTP 402 payment-required challenge.",
       };
@@ -76,7 +76,7 @@ export async function verifyX402Routing(
         observedAsset,
         endpointUrl,
         endpointSha256,
-        simulatedDiversion,
+        simulatedDiversion: simulateDiversion,
         checkedAt,
         reason:
           "Routing Guard mismatch: HTTP 402 payTo (" +
@@ -95,7 +95,7 @@ export async function verifyX402Routing(
       observedAsset,
       endpointUrl,
       endpointSha256,
-      simulatedDiversion,
+      simulatedDiversion: simulateDiversion,
       checkedAt,
       reason: "Live HTTP 402 payTo and USDC SAC asset match the committed Soroban Revenue Vault.",
     };
@@ -108,7 +108,7 @@ export async function verifyX402Routing(
       observedAsset: null,
       endpointUrl,
       endpointSha256,
-      simulatedDiversion,
+      simulatedDiversion: simulateDiversion,
       checkedAt,
       reason: e instanceof Error ? e.message : "Could not probe x402 endpoint.",
     };

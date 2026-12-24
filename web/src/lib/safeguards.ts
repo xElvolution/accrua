@@ -1,9 +1,11 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { Address, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
 import {
   APP_URL,
   CANONICAL_API_PATH,
   HORIZON_URL,
+  RPC_URL,
   USDC_SAC_ID,
   VAULT_ID,
 } from "./config";
@@ -148,6 +150,44 @@ async function lookupAccountFunder(payer: string, seller: string): Promise<Sybil
   }
 }
 
+async function discoverVaultTransferPayers(seller: string): Promise<string[]> {
+  try {
+    const server = new rpc.Server(RPC_URL);
+    const health = await server.getHealth();
+    const startLedger = Math.max(health.oldestLedger + 1, health.latestLedger - 120_000);
+    const transferSym = nativeToScVal("transfer", { type: "symbol" }).toXDR("base64");
+    const vaultScVal = new Address(VAULT_ID).toScVal().toXDR("base64");
+    const res = await server.getEvents({
+      startLedger,
+      filters: [
+        {
+          type: "contract",
+          contractIds: [USDC_SAC_ID],
+          topics: [[transferSym, "*", vaultScVal, "*"]],
+        },
+      ],
+      limit: 60,
+    });
+    const payers: string[] = [];
+    for (const ev of res.events) {
+      if (ev.topic.length < 3) continue;
+      const from = scValToNative(ev.topic[1]);
+      if (
+        typeof from === "string" &&
+        from.startsWith("G") &&
+        from !== seller &&
+        !payers.includes(from)
+      ) {
+        payers.push(from);
+        if (payers.length >= 8) break;
+      }
+    }
+    return payers;
+  } catch {
+    return [];
+  }
+}
+
 export async function analyzeOneHopSybil(
   seller: string,
   activity: ActivityItem[],
@@ -163,6 +203,15 @@ export async function analyzeOneHopSybil(
     ) {
       uniquePayers.push(item.actor);
       if (uniquePayers.length >= 8) break;
+    }
+  }
+
+  // Fallback for direct x402 SAC transfer + sync() settlements where vault revenue_routed
+  // has actor=null: recover true payer G... addresses from USDC SAC transfer events to VAULT_ID.
+  if (uniquePayers.length === 0) {
+    const sacPayers = await discoverVaultTransferPayers(seller);
+    for (const p of sacPayers) {
+      if (!uniquePayers.includes(p)) uniquePayers.push(p);
     }
   }
 

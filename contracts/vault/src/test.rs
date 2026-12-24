@@ -462,6 +462,12 @@ fn seller_settles_default_on_delinquent_note() {
     );
     advance(&s, 30 * DAY + 1);
     s.vault.mark_delinquent(&id);
+    // Seller cannot immediately escape the +30% delinquent step-up before the 30-day workout ends.
+    assert_eq!(
+        s.vault.try_settle_default(&id),
+        Err(Ok(Error::WorkoutNotEnded))
+    );
+    advance(&s, 30 * DAY + 1);
     s.vault.settle_default(&id);
     assert_eq!(s.vault.get_note(&id).status, NoteStatus::Defaulted);
     assert_eq!(s.vault.active_note(), None);
@@ -535,6 +541,21 @@ fn share_transfer_rejects_bad_inputs() {
         s.vault.try_transfer_shares(&a, &c, &id, &0),
         Err(Ok(Error::InvalidAmount))
     );
+}
+
+#[test]
+fn share_transfer_blocked_during_funding_prevents_refund_double_dip() {
+    let s = setup();
+    let id = open_standard(&s);
+    let a = backer(&s, 600 * USDC);
+    let c = Address::generate(&s.env);
+    s.vault.buy_shares(&a, &id, &(600 * USDC));
+    assert_eq!(
+        s.vault.try_transfer_shares(&a, &c, &id, &(600 * USDC)),
+        Err(Ok(Error::NoteNotRepaying))
+    );
+    s.vault.cancel_note(&id);
+    assert_eq!(s.vault.refund(&a, &id), 600 * USDC);
 }
 
 #[test]

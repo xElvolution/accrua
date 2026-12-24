@@ -69,6 +69,7 @@ function friendly(msg: string) {
     "19": "This note is already flagged delinquent.",
     "20": "Stage count must be between 1 and 12.",
     "21": "API endpoint commitment is locked while a note is active.",
+    "22": "Delinquent workout period (30 days) has not ended yet.",
   };
   return map[m[1]] ?? "Contract error #" + m[1];
 }

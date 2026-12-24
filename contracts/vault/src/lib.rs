@@ -122,6 +122,7 @@ impl AccruaVault {
             term_secs,
             opened_at: now,
             filled_at: 0,
+            delinquent_at: 0,
             closed_at: 0,
             repaid: 0,
             acc_per_share: 0,
@@ -446,6 +447,7 @@ impl AccruaVault {
         }
 
         note.status = NoteStatus::Delinquent;
+        note.delinquent_at = env.ledger().timestamp();
         store::set_note(&env, &note);
         store::bump_instance(&env);
         events::NoteDelinquent {
@@ -468,6 +470,9 @@ impl AccruaVault {
         }
         if note.status != NoteStatus::Delinquent {
             return Err(Error::NoteNotRepaying);
+        }
+        if env.ledger().timestamp() <= note.delinquent_at + DELINQUENT_WORKOUT_SECS {
+            return Err(Error::WorkoutNotEnded);
         }
         note.status = NoteStatus::Defaulted;
         note.closed_at = env.ledger().timestamp();
@@ -534,6 +539,9 @@ impl AccruaVault {
             return Err(Error::SameAddress);
         }
         let note = store::get_note(&env, note_id).ok_or(Error::NoteNotFound)?;
+        if note.status != NoteStatus::Repaying && note.status != NoteStatus::Delinquent {
+            return Err(Error::NoteNotRepaying);
+        }
         let mut from_pos = store::get_position(&env, note_id, &from);
         if from_pos.shares < shares {
             return Err(Error::InsufficientShares);

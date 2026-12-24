@@ -56,6 +56,8 @@ The primary attack vector in uncollateralized revenue-based financing is **payme
 Security invariants:
 - `require_auth` on every seller, backer, and payer mutation; `sync`, `expire_note`, `mark_delinquent`, and reads remain permissionless.
 - Escrow isolation (`accounted_balance`) separates backer deposits, locked principal stages, and unclaimed yield from incoming revenue.
+- `transfer_shares` is restricted to `Repaying | Delinquent` notes (eliminating Funding-phase share-transfer / refund double-dip exploits).
+- `settle_default` enforces a mandatory 30-day delinquent workout window (`DELINQUENT_WORKOUT_SECS` / `Error::WorkoutNotEnded = 22`) so sellers cannot immediately close a note to bypass the `+30%` stepped-up take rate.
 - Checked arithmetic throughout with `overflow-checks = true` preserved in release Wasm builds.
 
 ---

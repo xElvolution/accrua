@@ -34,11 +34,12 @@ Because `mark_delinquent()` (+30% take-rate step-up) only works if payments *kee
   1. *First stage:* A malicious builder can still take the first `$250` and disappear (loss is bounded to 1 tranche rather than 100%).
   2. *Diversion:* A builder can still move customers to another endpoint; staging limits the loss while Layer 1 detects it.
   3. *Less upfront cash:* Each new `$250` stage requires `$1,250` in API sales at a `20%` take rate, so honest builders unlock capital progressively as traction proves out.
-- Added 4 comprehensive Rust unit tests in `contracts/vault/src/test.rs`:
+- Added 5 comprehensive Rust unit tests in `contracts/vault/src/test.rs`:
   1. `staged_note_unlocks_tranches_as_backers_are_repaid`
   2. `staged_note_delinquency_returns_locked_principal_to_backers`
   3. `staged_note_wash_trading_yields_zero_net_gain`
   4. `endpoint_commitment_locks_while_note_active_and_rejects_invalid_stages`
+  5. `share_transfer_blocked_during_funding_prevents_refund_double_dip` (plus 30-day `DELINQUENT_WORKOUT_SECS` enforcement verified in `seller_settles_default_on_delinquent_note`)
 
 ### Layer 3: Horizon 1-Hop Sybil Scan & Transparent Vault Trust Score
 - Built `web/src/lib/safeguards.ts` and `web/src/app/api/safeguards/route.ts`.

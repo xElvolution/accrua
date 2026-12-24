@@ -46,4 +46,6 @@ pub enum Error {
     InvalidStageCount = 20,
     /// API endpoint commitment cannot be changed while a note is active.
     EndpointLockedWhileActive = 21,
+    /// Delinquent workout period has not ended yet; seller cannot settle default yet.
+    WorkoutNotEnded = 22,
 }

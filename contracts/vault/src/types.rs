@@ -17,6 +17,9 @@ pub const DELINQUENT_SELLER_FLOOR_BPS: i128 = 2_000;
 /// Extra share of each payment routed to backers on top of the take rate once
 /// a note is delinquent.
 pub const DELINQUENT_STEP_UP_BPS: i128 = 3_000;
+/// Minimum workout window (30 days) a note must stay delinquent with stepped-up
+/// collection before the seller can call settle_default to close it.
+pub const DELINQUENT_WORKOUT_SECS: u64 = 30 * 24 * 60 * 60;
 
 #[contracttype]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -62,6 +65,7 @@ pub struct Note {
     pub term_secs: u64,
     pub opened_at: u64,
     pub filled_at: u64,
+    pub delinquent_at: u64,
     pub closed_at: u64,
     /// Total repaid to backers, including amounts not yet claimed.
     pub repaid: i128,

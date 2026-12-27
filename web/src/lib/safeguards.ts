@@ -4,6 +4,7 @@ import { Address, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk
 import {
   APP_URL,
   CANONICAL_API_PATH,
+  CANONICAL_API_URL,
   HORIZON_URL,
   RPC_URL,
   USDC_SAC_ID,
@@ -36,9 +37,10 @@ export async function verifyX402Routing(
   origin: string,
   simulateDiversion = false,
 ): Promise<RoutingCheck> {
-  const endpointUrl = origin + CANONICAL_API_PATH;
-  const probeUrl = simulateDiversion ? endpointUrl + "?simulateDiversion=1" : endpointUrl;
-  const endpointSha256 = sha256Hex(APP_URL + CANONICAL_API_PATH);
+  const endpointUrl = CANONICAL_API_URL;
+  const probeBase = origin + CANONICAL_API_PATH;
+  const probeUrl = simulateDiversion ? probeBase + "?simulateDiversion=1" : probeBase;
+  const endpointSha256 = sha256Hex(CANONICAL_API_URL);
   const checkedAt = Date.now();
 
   try {
@@ -163,7 +165,7 @@ async function discoverVaultTransferPayers(seller: string): Promise<string[]> {
         {
           type: "contract",
           contractIds: [USDC_SAC_ID],
-          topics: [[transferSym, "*", vaultScVal, "*"]],
+          topics: [[transferSym, "*", vaultScVal, "**"]],
         },
       ],
       limit: 60,

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { StrKey, contract, rpc } from "@stellar/stellar-sdk";
-import { FACTORY_ID, NETWORK_PASSPHRASE, RPC_URL, USDC_SAC_ID, VAULT_ID } from "@/lib/config";
+import { FACTORY_ID, NETWORK_PASSPHRASE, RPC_URL, USDC_ISSUER, USDC_SAC_ID, VAULT_ID } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -106,7 +106,7 @@ export async function POST(req: Request) {
       void Account;
       const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
         .addOperation(
-          Operation.changeTrust({ asset: new Asset("USDC", "GDT7BO3T67KLDWRJWPGP67D6YSN6FISRWKH6HLGW6AUNE4QQDFYIL42M") }),
+          Operation.changeTrust({ asset: new Asset("USDC", USDC_ISSUER) }),
         )
         .setTimeout(180)
         .build();

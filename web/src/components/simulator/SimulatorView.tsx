@@ -140,7 +140,7 @@ export function SimulatorView() {
       };
       const client = new x402Client().register("stellar:*", new ExactStellarScheme(signer));
       client.setSpendControls({
-        allowedAssets: [{ network: "stellar:testnet", asset: "CCGDGP52FMEDB6JOQGLAWYKAMR6OTYARZ2D73R6QKXJRCJGE6S2V2J65" }],
+        allowedAssets: [{ network: "stellar:testnet", asset: "CD2VOGM7FSUTJOGMJTQYOO5FGMNSHABEBHJCIRLZ3MZPX7UJ3Z27JZYB" }],
       });
       const paidFetch = wrapFetchWithPayment(fetch, client);
       setWalletMsg("Routing Guard: verifying x402 payTo matches committed Soroban Vault...");
@@ -212,7 +212,7 @@ export function SimulatorView() {
               {
                 scheme: "exact",
                 network: "stellar:testnet",
-                asset: "CCGDGP52FMEDB6JOQGLAWYKAMR6OTYARZ2D73R6QKXJRCJGE6S2V2J65",
+                asset: "CD2VOGM7FSUTJOGMJTQYOO5FGMNSHABEBHJCIRLZ3MZPX7UJ3Z27JZYB",
                 amount: "10000000",
                 payTo: vault?.id ?? "SOROBAN_VAULT_ADDRESS",
               },

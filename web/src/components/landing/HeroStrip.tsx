@@ -28,8 +28,8 @@ export function HeroStrip() {
   const liveRepaid = baseRepaid + callsFired * (takePct / 100);
   const liveProgress = Math.min(100, Math.max(2, (liveRepaid / Math.max(1, capVal)) * 100));
 
-  const factoryId = data?.factory?.id ?? "CBVDJ2X4K7P9Q3R8S5T6V2W4Y7Z9M3N5K8L2MV4PK";
-  const vaultId = vault?.id ?? "CACR5LWSHDKEO23QNA3OBKYMLK6YD4F6SWUKVHSCG5VQSHAU7J4WO657";
+  const factoryId = data?.factory?.id ?? "CBEZU3TCHXDZTMKHLIWWZVIV3ARVMKLMTNEBYDVK6OK7IH36WRSHQZRL";
+  const vaultId = vault?.id ?? "CB7UF7B3FVQ32EETIPZ2PIYEFDRDIIBGIYQJW6CWKIRM6O3VPHEKYO3S";
 
   function fireDemoCall() {
     if (simState === "challenging") return;

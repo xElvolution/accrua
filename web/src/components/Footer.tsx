@@ -5,8 +5,9 @@ import { useEffect, useRef } from "react";
 import { LogoMark } from "./Logo";
 import { contractUrl } from "@/lib/types";
 
-const FACTORY_ID = "CBVDJDC7TL5IR3C2ZMKSTJR25PS3DMBKDKD36W3EOK6EGN5FCMRMV4PK";
-const VAULT_ID = "CACR5LWSHDKEO23QNA3OBKYMLK6YD4F6SWUKVHSCG5VQSHAU7J4WO657";
+const FACTORY_ID = "CBEZU3TCHXDZTMKHLIWWZVIV3ARVMKLMTNEBYDVK6OK7IH36WRSHQZRL";
+const VAULT_ID = "CB7UF7B3FVQ32EETIPZ2PIYEFDRDIIBGIYQJW6CWKIRM6O3VPHEKYO3S";
+const USDC_SAC_ID = "CD2VOGM7FSUTJOGMJTQYOO5FGMNSHABEBHJCIRLZ3MZPX7UJ3Z27JZYB";
 
 function DotMatrixWordmark() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -209,7 +210,7 @@ export function Footer() {
               </li>
               <li>
                 <a
-                  href={contractUrl("CCGDGP52FMEDB6JOQGLAWYKAMR6OTYARZ2D73R6QKXJRCJGE6S2V2J65")}
+                  href={contractUrl(USDC_SAC_ID)}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 transition-colors hover:text-[#d5f518]"

@@ -212,7 +212,7 @@ export async function listVaults(): Promise<string[]> {
   return vaults;
 }
 
-const EVENT_START_LEDGER = Number(process.env.EVENT_START_LEDGER ?? 6355800);
+const EVENT_START_LEDGER = Number(process.env.EVENT_START_LEDGER ?? 6418272);
 
 function topicName(t: xdr.ScVal): string | null {
   try {

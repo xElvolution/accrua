@@ -64,11 +64,11 @@ Security invariants:
 
 ## Live Stellar Testnet Deployment (Protocol 30)
 
-See [TESTNET_PROOF.md](TESTNET_PROOF.md) for all 18+ verified Horizon transaction hashes across Scenarios 1 (repaid), 2 (cancelled/refunded), and 3 (delinquent step-up).
+See [TESTNET_PROOF.md](TESTNET_PROOF.md) for all 34 verified Horizon transaction hashes across Scenarios 1 (4-stage repaid), 2 (cancelled/refunded), 3 (live showcase active note), and 4 (delinquency locked-principal return + 30-day workout lock).
 
-- **Factory:** `CBVDJDC7TL5IR3C2ZMKSTJR25PS3DMBKDKD36W3EOK6EGN5FCMRMV4PK`
-- **Seller Vault:** `CACR5LWSHDKEO23QNA3OBKYMLK6YD4F6SWUKVHSCG5VQSHAU7J4WO657`
-- **Test USDC SAC:** `CCGDGP52FMEDB6JOQGLAWYKAMR6OTYARZ2D73R6QKXJRCJGE6S2V2J65`
+- **Factory (v2):** `CBEZU3TCHXDZTMKHLIWWZVIV3ARVMKLMTNEBYDVK6OK7IH36WRSHQZRL`
+- **Seller Vault (v2):** `CB7UF7B3FVQ32EETIPZ2PIYEFDRDIIBGIYQJW6CWKIRM6O3VPHEKYO3S`
+- **Test USDC SAC:** `CD2VOGM7FSUTJOGMJTQYOO5FGMNSHABEBHJCIRLZ3MZPX7UJ3Z27JZYB`
 
 ---
 

@@ -41,7 +41,8 @@ function createFacilitatorClient(): FacilitatorClient {
     return {
       verify: (payload, requirements) => fac.verify(payload, requirements),
       settle: (payload, requirements) => fac.settle(payload, requirements),
-      getSupported: async () => fac.getSupported(),
+      getSupported: async () =>
+        fac.getSupported() as Awaited<ReturnType<FacilitatorClient["getSupported"]>>,
     };
   }
   return new HTTPFacilitatorClient({ url: customUrl ?? X402_FACILITATOR_URL });

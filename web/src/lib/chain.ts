@@ -167,6 +167,11 @@ export async function readNote(vault: string, id: number): Promise<NoteView> {
     secondsSinceLastPayment: n(t.seconds_since_last_payment),
     termEndsAt: n(t.term_ends_at),
     progressBps,
+    stageCount: Math.max(1, n(raw.stage_count ?? 1)),
+    stagesReleased: n(raw.stages_released ?? 0),
+    principalReleased: s(raw.principal_released ?? "0"),
+    principalLocked: s(raw.principal_locked ?? "0"),
+    principalReturned: s(raw.principal_returned ?? "0"),
   };
 }
 

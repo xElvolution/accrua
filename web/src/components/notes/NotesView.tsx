@@ -36,6 +36,7 @@ export function NotesView() {
   const [take, setTake] = useState(20);
   const [window_, setWindow] = useState(7);
   const [term, setTerm] = useState(30);
+  const [stages, setStages] = useState(4);
   const [amount, setAmount] = useState("");
 
   const loadAccount = useCallback(async () => {
@@ -90,14 +91,24 @@ export function NotesView() {
       buildAndSend(wallet.sign, {
         source,
         target: "vault",
-        method: "open_note",
-        args: {
-          raise_target: stroops,
-          cap_bps: cap * 100,
-          take_rate_bps: take * 100,
-          funding_window_secs: String(window_ * 86400),
-          term_secs: String(term * 86400),
-        },
+        method: stages > 1 ? "open_note_staged" : "open_note",
+        args:
+          stages > 1
+            ? {
+                raise_target: stroops,
+                cap_bps: cap * 100,
+                take_rate_bps: take * 100,
+                funding_window_secs: String(window_ * 86400),
+                term_secs: String(term * 86400),
+                stage_count: stages,
+              }
+            : {
+                raise_target: stroops,
+                cap_bps: cap * 100,
+                take_rate_bps: take * 100,
+                funding_window_secs: String(window_ * 86400),
+                term_secs: String(term * 86400),
+              },
       }),
     );
   }
@@ -157,6 +168,8 @@ export function NotesView() {
   const projectedCap = raiseNum * (cap / 100);
   const projectedYield = projectedCap - raiseNum;
   const impliedApr = term > 0 ? ((cap - 100) * 365) / term : 0;
+  const stageUpfront = stages > 0 ? raiseNum / stages : raiseNum;
+  const stageLocked = Math.max(0, raiseNum - stageUpfront);
 
   return (
     <div className="pb-24">
@@ -413,8 +426,49 @@ export function NotesView() {
                     </div>
                   </div>
 
+                  {/* Staged Principal Tranches (Layer 2 Safeguard) */}
+                  <div className="rounded-2xl border border-[var(--hair)] bg-[#f9faf7] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="mono text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
+                          Staged Payout Tranches ({stages} {stages === 1 ? "stage · full upfront" : "stages · milestone escrow"})
+                        </span>
+                        <p className="mt-0.5 text-[12.5px] text-[var(--grey)]">
+                          {stages === 1
+                            ? "100% of principal releases immediately on fill."
+                            : `Releases $${stageUpfront.toFixed(0)} upfront and locks $${stageLocked.toFixed(0)} in vault escrow; each further $${stageUpfront.toFixed(0)} unlocks after backers receive $${stageUpfront.toFixed(0)} in repayments.`}
+                        </p>
+                      </div>
+                      <div className="inline-flex items-center gap-1 rounded-full border border-[var(--hair)] bg-white p-1">
+                        {[1, 2, 4, 6, 12].map((sCount) => (
+                          <button
+                            key={sCount}
+                            type="button"
+                            onClick={() => setStages(sCount)}
+                            className={
+                              "mono rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors " +
+                              (stages === sCount
+                                ? "bg-[#0f1110] text-[#d5f518]"
+                                : "text-[var(--grey)] hover:text-[var(--ink)]")
+                            }
+                          >
+                            {sCount}x
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
                   {/* Live Projection Box */}
-                  <div className="grid grid-cols-2 gap-3 rounded-2xl bg-[#0f1110] p-4 text-white sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-3 rounded-2xl bg-[#0f1110] p-4 text-white sm:grid-cols-3 lg:grid-cols-6">
+                    <div>
+                      <p className="mono text-[10px] uppercase text-[#8b9890]">Stage 1 Upfront</p>
+                      <p className="tnum mt-1 text-[18px] font-bold text-[#6ee7b7]">{"$" + stageUpfront.toFixed(0)}</p>
+                    </div>
+                    <div>
+                      <p className="mono text-[10px] uppercase text-[#8b9890]">Escrow Locked</p>
+                      <p className="tnum mt-1 text-[18px] font-bold text-white">{"$" + stageLocked.toFixed(0)}</p>
+                    </div>
                     <div>
                       <p className="mono text-[10px] uppercase text-[#8b9890]">Total Cap</p>
                       <p className="tnum mt-1 text-[18px] font-bold">{"$" + projectedCap.toFixed(0)}</p>
@@ -546,13 +600,19 @@ export function NotesView() {
             <div className="mt-4 divide-y divide-[var(--hair)]">
               {repayableNotes.map((n) => (
                 <div key={n.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-                  <div className="flex items-center gap-3">
-                    <span className="mono font-bold">Note #{n.id}</span>
-                    <StatusPill status={n.status} />
-                    <span className="tnum text-[13px] text-[var(--grey)]">
-                      {"$" + usdc(n.repaid)} / {"$" + usdc(n.repayCap)} repaid
-                    </span>
-                  </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="mono font-bold">Note #{n.id}</span>
+                      <StatusPill status={n.status} />
+                      {n.stageCount > 1 && (
+                        <span className="mono rounded-full border border-[var(--hair)] bg-[var(--surface-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ink)]">
+                          Stage {n.stagesReleased}/{n.stageCount}
+                          {Number(n.principalLocked) > 0 ? " · $" + usdc(n.principalLocked, 0) + " locked" : ""}
+                        </span>
+                      )}
+                      <span className="tnum text-[13px] text-[var(--grey)]">
+                        {"$" + usdc(n.repaid)} / {"$" + usdc(n.repayCap)} repaid
+                      </span>
+                    </div>
                   <button
                     type="button"
                     disabled={!wallet.address || busy !== null}

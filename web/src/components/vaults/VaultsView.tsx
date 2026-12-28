@@ -406,9 +406,15 @@ export function VaultsView() {
                   >
                     <div className="p-5">
                       <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-[15.5px] font-bold text-[var(--ink)]">Note #{n.id}</span>
                           <StatusPill status={n.status} />
+                          {n.stageCount > 1 && (
+                            <span className="mono inline-flex items-center gap-1 rounded-full border border-[#10b981]/30 bg-[#ecfdf5] px-2.5 py-0.5 text-[11px] font-semibold text-[#065f46]">
+                              Stage {n.stagesReleased}/{n.stageCount}
+                              {Number(n.principalLocked) > 0 ? " · $" + usdc(n.principalLocked, 0) + " locked" : ""}
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center gap-2">
                           <Link
@@ -432,6 +438,37 @@ export function VaultsView() {
                         Raised <strong className="text-[var(--ink)]">{"$" + usdc(n.raiseTarget, 0)}</strong> &middot; Repaying{" "}
                         <strong className="text-[var(--ink)]">{"$" + usdc(n.repayCap, 0)} cap</strong> &middot; {takePct}% of each sale goes to backers
                       </p>
+
+                      {n.stageCount > 1 && (
+                        <div className="mt-3.5 rounded-xl border border-[var(--hair)] bg-[var(--surface-soft)] px-3.5 py-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                            <span className="mono font-semibold text-[var(--ink)]">
+                              Staged Escrow ({n.stagesReleased} of {n.stageCount} unlocked)
+                            </span>
+                            <span className="tnum text-[var(--grey)]">
+                              {"$" + usdc(n.principalReleased, 0)} released &middot;{" "}
+                              {Number(n.principalReturned) > 0
+                                ? "$" + usdc(n.principalReturned, 0) + " returned to backers"
+                                : "$" + usdc(n.principalLocked, 0) + " locked"}
+                            </span>
+                          </div>
+                          <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${n.stageCount}, minmax(0, 1fr))` }}>
+                            {Array.from({ length: n.stageCount }, (_, i) => {
+                              const released = i < n.stagesReleased;
+                              return (
+                                <span
+                                  key={i}
+                                  className={
+                                    "h-1.5 rounded-full transition-colors " +
+                                    (released ? "bg-[#07382b]" : "bg-[#d1d8d3]")
+                                  }
+                                  title={`Stage ${i + 1}: ${released ? "Released" : "Locked in escrow"}`}
+                                />
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
 
                       <div className="mt-4">
                         <div className="flex items-center justify-between text-[12.5px]">
@@ -461,7 +498,7 @@ export function VaultsView() {
                           transition={{ duration: 0.24 }}
                           className="overflow-hidden border-t border-[var(--hair)] bg-[var(--surface-soft)]"
                         >
-                          <div className="grid grid-cols-3 gap-3 p-4 text-[12.5px]">
+                          <div className="grid grid-cols-2 gap-3 p-4 text-[12.5px] sm:grid-cols-4">
                             <div>
                               <p className="text-[var(--muted)]">Total Sales</p>
                               <p className="tnum mt-0.5 font-semibold text-[var(--ink)]">
@@ -471,6 +508,14 @@ export function VaultsView() {
                             <div>
                               <p className="text-[var(--muted)]">Unique Payers</p>
                               <p className="tnum mt-0.5 font-semibold text-[var(--ink)]">{n.distinctPayers} distinct</p>
+                            </div>
+                            <div>
+                              <p className="text-[var(--muted)]">Staged Principal</p>
+                              <p className="tnum mt-0.5 font-semibold text-[var(--ink)]">
+                                {n.stageCount > 1
+                                  ? `${n.stagesReleased}/${n.stageCount} · $${usdc(n.principalLocked, 0)} locked`
+                                  : "1/1 · Upfront"}
+                              </p>
                             </div>
                             <div>
                               <p className="text-[var(--muted)]">Self-Paid Check</p>

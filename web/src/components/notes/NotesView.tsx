@@ -1,12 +1,24 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Check, ExternalLink, Loader2, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  Coins,
+  ExternalLink,
+  Loader2,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Wallet,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageHead } from "../PageHead";
 import { StatusPill } from "../StatusPill";
 import { useOverview } from "../useOverview";
 import { buildAndSend, useWallet } from "../WalletProvider";
-import { accountUrl, short, txUrl, usdc, type NoteView } from "@/lib/types";
+import { USDC_SAC_ID } from "@/lib/config";
+import { accountUrl, contractUrl, short, txUrl, usdc, type NoteView, type VaultView } from "@/lib/types";
 
 interface AccountInfo { exists: boolean; xlm: string; usdc: string; trustline: boolean }
 interface Done { label: string; hash: string }
@@ -20,24 +32,52 @@ function toStroops(v: string) {
 export function NotesView() {
   const wallet = useWallet();
   const { data, refresh } = useOverview(12000);
-  const vault = data?.vaults[0];
-  const isSeller = Boolean(wallet.address && vault && wallet.address === vault.seller);
-  const active = vault?.activeNote ? vault.notes.find((n) => n.id === vault.activeNote) ?? null : null;
-  const funding = active && active.status === "Funding" ? active : null;
+  const vaults = useMemo(() => data?.vaults ?? [], [data]);
+  const primaryVault = vaults[0] ?? null;
+
+  // All notes currently open in the Funding window across every Factory vault
+  const openFundingEntries = useMemo(() => {
+    const out: { vault: VaultView; note: NoteView }[] = [];
+    for (const v of vaults) {
+      for (const n of v.notes) {
+        if (n.status === "Funding") out.push({ vault: v, note: n });
+      }
+    }
+    return out;
+  }, [vaults]);
+
+  // Connected wallet's own Seller Vault (if already deployed via Factory)
+  const myVault = useMemo(
+    () => (wallet.address ? vaults.find((v) => v.seller === wallet.address) ?? null : null),
+    [wallet.address, vaults],
+  );
+  const myActiveNote = useMemo(
+    () => (myVault?.activeNote ? myVault.notes.find((n) => n.id === myVault.activeNote) ?? null : null),
+    [myVault],
+  );
+
+  const [selectedFundingKey, setSelectedFundingKey] = useState<string>("");
+  const selectedFunding = useMemo(() => {
+    if (openFundingEntries.length === 0) return null;
+    const match = openFundingEntries.find(
+      (e) => `${e.vault.id}:${e.note.id}` === selectedFundingKey,
+    );
+    return match ?? openFundingEntries[0];
+  }, [openFundingEntries, selectedFundingKey]);
 
   const [acct, setAcct] = useState<AccountInfo | null>(null);
   const [tab, setTab] = useState<"issue" | "fund">("fund");
   const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string; hash?: string } | null>(null);
   const [done, setDone] = useState<Done[]>([]);
 
-  const [raise, setRaise] = useState("500");
+  const [raise, setRaise] = useState("200");
   const [cap, setCap] = useState(120);
   const [take, setTake] = useState(20);
-  const [window_, setWindow] = useState(7);
+  const [window_, setWindow] = useState(14);
   const [term, setTerm] = useState(30);
   const [stages, setStages] = useState(4);
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState("10");
 
   const loadAccount = useCallback(async () => {
     if (!wallet.address) {
@@ -56,11 +96,9 @@ export function NotesView() {
     loadAccount();
   }, [loadAccount]);
 
-  useEffect(() => {
-    if (wallet.address && vault) setTab(wallet.address === vault.seller ? "issue" : "fund");
-  }, [wallet.address, vault]);
-
-  const remaining = funding ? Number(funding.raiseTarget) - Number(funding.raised) : 0;
+  const remaining = selectedFunding
+    ? Math.max(0, Number(selectedFunding.note.raiseTarget) - Number(selectedFunding.note.raised))
+    : 0;
 
   async function act(label: string, fn: () => Promise<{ hash: string }>) {
     setBusy(label);
@@ -68,7 +106,7 @@ export function NotesView() {
     try {
       const r = await fn();
       setDone((d) => [{ label, hash: r.hash }, ...d]);
-      setMsg({ kind: "ok", text: label + " confirmed on Stellar Testnet." });
+      setMsg({ kind: "ok", text: label + " confirmed on Stellar Testnet.", hash: r.hash });
       await Promise.all([refresh(), loadAccount()]);
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "Transaction failed" });
@@ -82,15 +120,33 @@ export function NotesView() {
     return wallet.connect();
   }
 
-  async function issue() {
+  async function deployMyVault() {
     const source = await ensureWallet();
     if (!source) return;
+    act("Deploy Seller Vault", () =>
+      buildAndSend(wallet.sign, {
+        source,
+        target: "factory",
+        method: "create_vault",
+        args: { seller: source, asset: USDC_SAC_ID },
+      }),
+    );
+  }
+
+  async function issueWithFreighter() {
+    const source = await ensureWallet();
+    if (!source) return;
+    if (!myVault) {
+      await deployMyVault();
+      return;
+    }
     const stroops = toStroops(raise);
     if (!stroops) return setMsg({ kind: "err", text: "Enter a raise target above zero." });
     act("Open note", () =>
       buildAndSend(wallet.sign, {
         source,
         target: "vault",
+        vault: myVault.id,
         method: stages > 1 ? "open_note_staged" : "open_note",
         args:
           stages > 1
@@ -113,19 +169,86 @@ export function NotesView() {
     );
   }
 
-  async function fund(note: NoteView) {
+  async function issueWithDemoSeller() {
+    setBusy("Demo issue");
+    setMsg(null);
+    try {
+      const r = await fetch("/api/demo-note", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "issue",
+          raiseUsdc: Number(raise) || 200,
+          capBps: cap * 100,
+          takeRateBps: take * 100,
+          windowDays: window_,
+          termDays: term,
+          stageCount: stages,
+        }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error ?? "Could not open demo note.");
+      setDone((d) => [{ label: `Open Note #${j.noteId} (Demo Seller)`, hash: j.hash }, ...d]);
+      setSelectedFundingKey(`${j.vault}:${j.noteId}`);
+      setMsg({
+        kind: "ok",
+        text: `Note #${j.noteId} opened live on Stellar Testnet (vault ${short(j.vault, 6, 4)}). Switch to Fund Note to back it now.`,
+        hash: j.hash,
+      });
+      await refresh();
+    } catch (e) {
+      setMsg({ kind: "err", text: e instanceof Error ? e.message : "Demo note creation failed." });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function fundWithFreighter(vaultId: string, note: NoteView) {
     const source = await ensureWallet();
     if (!source) return;
     const stroops = toStroops(amount);
     if (!stroops) return setMsg({ kind: "err", text: "Enter an amount above zero." });
-    act("Buy shares", () =>
+    act(`Fund Note #${note.id}`, () =>
       buildAndSend(wallet.sign, {
         source,
         target: "vault",
+        vault: vaultId,
         method: "buy_shares",
         args: { backer: source, note_id: note.id, amount: stroops },
       }),
     );
+  }
+
+  async function fundWithDemoBacker(vaultId: string, note: NoteView) {
+    setBusy("Demo fund");
+    setMsg(null);
+    try {
+      const reqAmt = Math.min(25, Math.max(1, Number(amount) || 5));
+      const r = await fetch("/api/demo-note", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "fund",
+          vault: vaultId,
+          noteId: note.id,
+          amountUsdc: reqAmt,
+        }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error ?? "Testnet backer funding failed.");
+      const paid = usdc(j.amountStroops);
+      setDone((d) => [{ label: `Back $${paid} into Note #${note.id}`, hash: j.hash }, ...d]);
+      setMsg({
+        kind: "ok",
+        text: `Funded $${paid} USDC into Note #${note.id} on Stellar Testnet.`,
+        hash: j.hash,
+      });
+      await refresh();
+    } catch (e) {
+      setMsg({ kind: "err", text: e instanceof Error ? e.message : "Testnet funding failed." });
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function simple(
@@ -133,22 +256,46 @@ export function NotesView() {
     method: string,
     args: Record<string, unknown> = {},
     target: "vault" | "factory" | "usdc" = "vault",
+    vaultId?: string,
   ) {
     const source = await ensureWallet();
     if (!source) return;
-    act(label, () => buildAndSend(wallet.sign, { source, target, method, args }));
+    act(label, () => buildAndSend(wallet.sign, { source, target, vault: vaultId, method, args }));
   }
 
   async function friendbot() {
     if (!wallet.address) return;
     setBusy("Friendbot");
+    setMsg(null);
     try {
       const r = await fetch("https://friendbot.stellar.org/?addr=" + wallet.address);
       if (!r.ok && r.status !== 400) throw new Error("Friendbot did not respond");
       await loadAccount();
-      setMsg({ kind: "ok", text: "Friendbot request sent. Balances refreshed." });
+      setMsg({ kind: "ok", text: "Friendbot XLM funded. Balances refreshed." });
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "Friendbot failed" });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function requestTestUsdc() {
+    if (!wallet.address) return;
+    setBusy("Mint USDC");
+    setMsg(null);
+    try {
+      const r = await fetch("/api/faucet", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ address: wallet.address }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error ?? "Could not send Test USDC.");
+      setDone((d) => [{ label: "Faucet +50 Test USDC", hash: j.hash }, ...d]);
+      setMsg({ kind: "ok", text: "Sent 50.00 Test USDC to your wallet on Stellar Testnet.", hash: j.hash });
+      await loadAccount();
+    } catch (e) {
+      setMsg({ kind: "err", text: e instanceof Error ? e.message : "Test USDC faucet failed." });
     } finally {
       setBusy(null);
     }
@@ -159,10 +306,29 @@ export function NotesView() {
     return !acct.exists || Number(acct.xlm) < 2 || !acct.trustline || Number(acct.usdc) === 0;
   }, [wallet.address, acct]);
 
-  const repayableNotes = (vault?.notes ?? []).filter((n) =>
-    ["Repaid", "Defaulted", "Repaying", "Delinquent"].includes(n.status),
-  );
-  const cancelledNotes = (vault?.notes ?? []).filter((n) => n.status === "Cancelled");
+  const repayableNotes = useMemo(() => {
+    const out: { vault: VaultView; note: NoteView }[] = [];
+    for (const v of vaults) {
+      for (const n of v.notes) {
+        if (["Repaid", "Defaulted", "Repaying", "Delinquent"].includes(n.status)) {
+          out.push({ vault: v, note: n });
+        }
+      }
+    }
+    return out;
+  }, [vaults]);
+
+  const cancelledNotes = useMemo(() => {
+    const out: { vault: VaultView; note: NoteView }[] = [];
+    for (const v of vaults) {
+      for (const n of v.notes) {
+        if (n.status === "Cancelled" || n.status === "Expired") {
+          out.push({ vault: v, note: n });
+        }
+      }
+    }
+    return out;
+  }, [vaults]);
 
   const raiseNum = Math.max(0, Number(raise) || 0);
   const projectedCap = raiseNum * (cap / 100);
@@ -171,19 +337,22 @@ export function NotesView() {
   const stageUpfront = stages > 0 ? raiseNum / stages : raiseNum;
   const stageLocked = Math.max(0, raiseNum - stageUpfront);
 
+  const primaryActive = primaryVault?.activeNote
+    ? primaryVault.notes.find((n) => n.id === primaryVault.activeNote) ?? null
+    : null;
+
   return (
     <div className="pb-24">
       <PageHead
         eyebrow="Capital Markets Desk"
         title="Funding Notes"
-        
-        sub="Raise upfront USDC against future API sales, fund active revenue notes, or claim accrued payouts directly on Stellar Testnet."
+        sub="Back open revenue notes, deploy your own Soroban vault to issue a staged note, or claim accrued USDC directly on Stellar Testnet."
       />
 
-      <div className="wrap mt-12 grid gap-6 lg:grid-cols-12">
-        {/* Left: Wallet & Onboarding Checklist */}
-        <div className="space-y-6 lg:col-span-4">
-          <div className="grid-dark island p-6 text-white">
+      <div className="wrap mt-8 grid gap-6 sm:mt-12 lg:grid-cols-12">
+        {/* Left: Wallet & Testnet Faucet Checklist */}
+        <div className="min-w-0 space-y-6 lg:col-span-4">
+          <div className="grid-dark island min-w-0 p-5 text-white sm:p-6">
             <div className="flex items-center justify-between">
               <span className="mono inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-[#d5f518]">
                 <Wallet size={13} /> Freighter Wallet
@@ -211,7 +380,7 @@ export function NotesView() {
                   {short(wallet.address, 8, 8)} <ExternalLink size={12} />
                 </a>
                 <p className="mt-1 text-[12px] text-[#8b9890]">
-                  Role: {isSeller ? "Vault Seller" : "Liquidity Backer"}
+                  {myVault ? `Seller Vault: ${short(myVault.id, 6, 4)}` : "Ready to back notes or deploy a vault"}
                 </p>
 
                 <div className="mt-5 grid grid-cols-2 gap-3">
@@ -238,7 +407,7 @@ export function NotesView() {
             ) : (
               <div className="mt-4">
                 <p className="text-[14px] leading-relaxed text-[#a6b4ac]">
-                  Connect your Freighter browser extension on Stellar Testnet to sign transactions directly.
+                  Connect Freighter on Stellar Testnet to sign with your own wallet, or use the one-click Testnet sandbox buttons on the right.
                 </p>
                 <button
                   type="button"
@@ -254,7 +423,7 @@ export function NotesView() {
           </div>
 
           {/* Testnet Readiness Checklist */}
-          <div className="soft-card p-6">
+          <div className="soft-card p-5 sm:p-6">
             <div className="flex items-center justify-between">
               <span className="eyebrow">Testnet Setup</span>
               {wallet.address && !needsFunding && (
@@ -265,7 +434,7 @@ export function NotesView() {
             </div>
             <ol className="mt-4 space-y-3.5 text-[13.5px] text-[var(--grey)]">
               <li className="flex gap-3">
-                <span className="mono text-[12px] font-semibold text-[var(--muted)]">01</span>
+                <span className="mono text-[12px] font-semibold text-[var(--muted)]">1.</span>
                 <span>
                   Install{" "}
                   <a href="https://www.freighter.app" target="_blank" rel="noreferrer" className="font-semibold text-[var(--ink)] underline underline-offset-4">
@@ -275,25 +444,31 @@ export function NotesView() {
                 </span>
               </li>
               <li className="flex gap-3">
-                <span className="mono text-[12px] font-semibold text-[var(--muted)]">02</span>
+                <span className="mono text-[12px] font-semibold text-[var(--muted)]">2.</span>
                 <span>
                   Fund XLM for gas via Friendbot.{" "}
                   {wallet.address && (
-                    <button type="button" onClick={friendbot} className="font-semibold text-[#116b45] underline underline-offset-4">
-                      Fund my wallet
+                    <button
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={friendbot}
+                      className="font-semibold text-[#116b45] underline underline-offset-4 disabled:opacity-50"
+                    >
+                      {busy === "Friendbot" ? "Funding..." : "Fund XLM"}
                     </button>
                   )}
                 </span>
               </li>
               <li className="flex gap-3">
-                <span className="mono text-[12px] font-semibold text-[var(--muted)]">03</span>
+                <span className="mono text-[12px] font-semibold text-[var(--muted)]">3.</span>
                 <span>
-                  Add test USDC trustline.{" "}
+                  Add Test USDC trustline.{" "}
                   {wallet.address && acct && !acct.trustline && (
                     <button
                       type="button"
+                      disabled={busy !== null}
                       onClick={() => simple("Add USDC trustline", "trust", {}, "usdc")}
-                      className="font-semibold text-[#116b45] underline underline-offset-4"
+                      className="font-semibold text-[#116b45] underline underline-offset-4 disabled:opacity-50"
                     >
                       Add trustline
                     </button>
@@ -305,22 +480,43 @@ export function NotesView() {
                   )}
                 </span>
               </li>
+              <li className="flex gap-3">
+                <span className="mono text-[12px] font-semibold text-[var(--muted)]">4.</span>
+                <span>
+                  Get Test USDC to back notes.{" "}
+                  {wallet.address && acct?.trustline && Number(acct.usdc) < 100 && (
+                    <button
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={requestTestUsdc}
+                      className="font-semibold text-[#116b45] underline underline-offset-4 disabled:opacity-50"
+                    >
+                      {busy === "Mint USDC" ? "Sending..." : "Send 50 Test USDC"}
+                    </button>
+                  )}
+                  {acct && Number(acct.usdc) >= 100 && (
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#116b45]">
+                      <Check size={13} /> Funded
+                    </span>
+                  )}
+                </span>
+              </li>
             </ol>
           </div>
         </div>
 
-        {/* Right: Issue / Fund Workspace + Claims */}
-        <div className="space-y-6 lg:col-span-8">
-          <div className="soft-card p-6 md:p-8">
+        {/* Right: Fund / Issue Workspace + Claims */}
+        <div className="min-w-0 space-y-6 lg:col-span-8">
+          <div className="soft-card min-w-0 p-5 sm:p-6 md:p-8">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--hair)] pb-5">
-              <div className="inline-flex rounded-full bg-[#f4f5f2] p-1">
+              <div className="inline-flex w-full rounded-full bg-[#f4f5f2] p-1 sm:w-auto">
                 {(["fund", "issue"] as const).map((t) => (
                   <button
                     key={t}
                     type="button"
                     onClick={() => setTab(t)}
                     className={
-                      "relative rounded-full px-5 py-2 text-[14px] font-semibold transition-colors " +
+                      "relative flex-1 rounded-full px-4 py-2 text-center text-[13.5px] font-semibold transition-colors sm:flex-initial sm:px-5 sm:text-[14px] " +
                       (tab === t ? "text-white" : "text-[var(--grey)] hover:text-[var(--ink)]")
                     }
                   >
@@ -331,14 +527,20 @@ export function NotesView() {
                         className="absolute inset-0 rounded-full bg-[#0f1110]"
                       />
                     )}
-                    <span className="relative z-10">{t === "fund" ? "Fund Note (Backer)" : "Issue Note (Seller)"}</span>
+                    <span className="relative z-10">
+                      {t === "fund"
+                        ? `Fund Note${openFundingEntries.length > 0 ? ` (${openFundingEntries.length})` : ""}`
+                        : "Issue Note"}
+                    </span>
                   </button>
                 ))}
               </div>
-              {active && (
+              {openFundingEntries.length > 0 && (
                 <div className="flex items-center gap-2">
-                  <span className="mono text-[12px] text-[var(--muted)]">Active Note #{active.id}</span>
-                  <StatusPill status={active.status} />
+                  <span className="live-dot" />
+                  <span className="mono text-[12px] font-semibold text-[#116b45]">
+                    {openFundingEntries.length} Funding {openFundingEntries.length === 1 ? "Round" : "Rounds"} Open
+                  </span>
                 </div>
               )}
             </div>
@@ -346,13 +548,23 @@ export function NotesView() {
             {msg && (
               <div
                 className={
-                  "mt-5 rounded-2xl border px-4 py-3 text-[13.5px] font-medium " +
+                  "mt-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-[13.5px] font-medium " +
                   (msg.kind === "ok"
                     ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#065f46]"
                     : "border-[#fecaca] bg-[#fef2f2] text-[#991b1b]")
                 }
               >
-                {msg.text}
+                <span className="break-words">{msg.text}</span>
+                {msg.hash && (
+                  <a
+                    href={txUrl(msg.hash)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mono inline-flex shrink-0 items-center gap-1 text-[12px] font-semibold underline"
+                  >
+                    {short(msg.hash, 6, 4)} <ArrowUpRight size={12} />
+                  </a>
+                )}
               </div>
             )}
 
@@ -365,12 +577,42 @@ export function NotesView() {
                   exit={{ opacity: 0, y: -8 }}
                   className="mt-6 space-y-6"
                 >
+                  {/* Seller Vault Status Callout */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--hair)] bg-[#f9faf7] px-4 py-3.5 text-[13px]">
+                    <div className="min-w-0">
+                      {wallet.address ? (
+                        myVault ? (
+                          <p className="text-[var(--ink)]">
+                            Issuing on your Soroban Vault{" "}
+                            <a
+                              href={contractUrl(myVault.id)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="mono font-semibold text-[#116b45] underline"
+                            >
+                              {short(myVault.id, 6, 4)}
+                            </a>
+                            {myActiveNote ? ` (Note #${myActiveNote.id} is ${myActiveNote.status})` : " (ready for a new note)"}.
+                          </p>
+                        ) : (
+                          <p className="text-[var(--ink)]">
+                            Your wallet does not have a Revenue Vault yet. Click below to deploy your own Soroban Vault via the Accrua Factory in one transaction.
+                          </p>
+                        )
+                      ) : (
+                        <p className="text-[var(--ink)]">
+                          Configure note terms below. Connect Freighter to deploy your own Soroban Vault, or test live right now with a Testnet Sandbox Seller.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
                   <div className="grid gap-4 sm:grid-cols-2">
                     <label className="block">
                       <span className="mono text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">Raise Target (USDC)</span>
                       <input
                         type="number"
-                        min="1"
+                        min="20"
                         value={raise}
                         onChange={(e) => setRaise(e.target.value)}
                         className="tnum mt-1.5 w-full rounded-2xl border border-[var(--hair)] bg-[#f9faf7] px-4 py-3 text-[16px] font-semibold outline-none focus:border-[#0d0e0d]"
@@ -378,7 +620,7 @@ export function NotesView() {
                     </label>
                     <label className="block">
                       <span className="mono text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
-                        Repayment Cap ({(cap / 100).toFixed(2)}x · protocol range 1.10x–1.30x)
+                        Repayment Cap ({(cap / 100).toFixed(2)}x · range 1.10x–1.30x)
                       </span>
                       <input
                         type="range"
@@ -408,6 +650,7 @@ export function NotesView() {
                         <input
                           type="number"
                           min="1"
+                          max="30"
                           value={window_}
                           onChange={(e) => setWindow(Number(e.target.value))}
                           className="tnum mt-1.5 w-full rounded-2xl border border-[var(--hair)] bg-[#f9faf7] px-3 py-2.5 text-[15px] font-semibold"
@@ -418,6 +661,7 @@ export function NotesView() {
                         <input
                           type="number"
                           min="1"
+                          max="180"
                           value={term}
                           onChange={(e) => setTerm(Number(e.target.value))}
                           className="tnum mt-1.5 w-full rounded-2xl border border-[var(--hair)] bg-[#f9faf7] px-3 py-2.5 text-[15px] font-semibold"
@@ -426,10 +670,10 @@ export function NotesView() {
                     </div>
                   </div>
 
-                  {/* Staged Principal Tranches (Layer 2 Safeguard) */}
+                  {/* Staged Principal Tranches */}
                   <div className="rounded-2xl border border-[var(--hair)] bg-[#f9faf7] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
+                      <div className="min-w-0">
                         <span className="mono text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
                           Staged Payout Tranches ({stages} {stages === 1 ? "stage · full upfront" : "stages · milestone escrow"})
                         </span>
@@ -487,35 +731,66 @@ export function NotesView() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-4">
-                    <div className="btn-group">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                    <div className="btn-group w-full sm:w-auto">
                       <button
                         type="button"
-                        onClick={issue}
-                        disabled={Boolean(active) || busy !== null}
-                        className="btn-lime disabled:opacity-50"
+                        onClick={issueWithFreighter}
+                        disabled={Boolean(myActiveNote) || busy !== null}
+                        className="btn-lime min-w-0 flex-1 disabled:opacity-50 sm:flex-initial"
                       >
-                        <span>
-                          {busy === "Open note" ? "Signing..." : active ? "Close active note first" : "Open note in Freighter"}
+                        <span className="inline-flex items-center gap-2 truncate">
+                          {(busy === "Open note" || busy === "Deploy Seller Vault") && (
+                            <Loader2 size={14} className="shrink-0 animate-spin" />
+                          )}
+                          <span className="truncate">
+                            {busy === "Deploy Seller Vault"
+                              ? "Deploying Vault..."
+                              : busy === "Open note"
+                                ? "Signing Note..."
+                                : !wallet.address
+                                  ? "Connect & Deploy Vault"
+                                  : !myVault
+                                    ? "Deploy My Seller Vault"
+                                    : myActiveNote
+                                      ? `Note #${myActiveNote.id} Active`
+                                      : "Open Note in Freighter"}
+                          </span>
                         </span>
                       </button>
                       <button
                         type="button"
-                        onClick={issue}
-                        disabled={Boolean(active) || busy !== null}
+                        onClick={issueWithFreighter}
+                        disabled={Boolean(myActiveNote) || busy !== null}
                         className="btn-round disabled:opacity-50"
-                        aria-label="Open note"
+                        aria-label="Issue note with Freighter"
                       >
-                        <ArrowUpRight size={17} />
+                        {!myVault ? <Plus size={17} /> : <ArrowUpRight size={17} />}
                       </button>
                     </div>
-                    {active && active.status === "Funding" && (
+
+                    <button
+                      type="button"
+                      onClick={issueWithDemoSeller}
+                      disabled={busy !== null}
+                      className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-full border border-[#0d0e0d] bg-white px-5 text-[13.5px] font-semibold text-[#0d0e0d] transition-colors hover:bg-[#0f1110] hover:text-[#d5f518] disabled:opacity-50 sm:w-auto"
+                    >
+                      {busy === "Demo issue" ? (
+                        <Loader2 size={14} className="animate-spin" />
+                      ) : (
+                        <Sparkles size={14} />
+                      )}
+                      {busy === "Demo issue" ? "Opening on Testnet..." : "Issue Live Note (Demo Seller)"}
+                    </button>
+
+                    {myVault && myActiveNote && myActiveNote.status === "Funding" && (
                       <button
                         type="button"
-                        onClick={() => simple("Cancel note", "cancel_note", { note_id: active.id })}
+                        disabled={busy !== null}
+                        onClick={() => simple("Cancel note", "cancel_note", { note_id: myActiveNote.id }, "vault", myVault.id)}
                         className="text-[13.5px] font-medium text-[var(--grey)] underline underline-offset-4 hover:text-[var(--ink)]"
                       >
-                        Cancel note #{active.id}
+                        Cancel Note #{myActiveNote.id}
                       </button>
                     )}
                   </div>
@@ -528,52 +803,181 @@ export function NotesView() {
                   exit={{ opacity: 0, y: -8 }}
                   className="mt-6"
                 >
-                  {funding ? (
+                  {selectedFunding ? (
                     <div className="space-y-5">
+                      {openFundingEntries.length > 1 && (
+                        <div className="flex flex-wrap gap-2">
+                          {openFundingEntries.map((entry) => {
+                            const key = `${entry.vault.id}:${entry.note.id}`;
+                            const activePick = key === `${selectedFunding.vault.id}:${selectedFunding.note.id}`;
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                onClick={() => setSelectedFundingKey(key)}
+                                className={
+                                  "mono rounded-full border px-3 py-1.5 text-[11.5px] font-semibold transition-colors " +
+                                  (activePick
+                                    ? "border-[#0f1110] bg-[#0f1110] text-[#d5f518]"
+                                    : "border-[var(--hair)] bg-[#f9faf7] text-[var(--grey)] hover:border-[var(--ink)]")
+                                }
+                              >
+                                Vault {short(entry.vault.id, 4, 4)} &middot; Note #{entry.note.id}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+
                       <div className="rounded-2xl border border-[var(--hair)] bg-[#f9faf7] p-5">
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold">Funding Note #{funding.id}</span>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-[var(--ink)]">
+                              Funding Note #{selectedFunding.note.id}
+                            </span>
+                            <StatusPill status={selectedFunding.note.status} />
+                            {selectedFunding.note.stageCount > 1 && (
+                              <span className="mono rounded-full border border-[#10b981]/30 bg-[#ecfdf5] px-2.5 py-0.5 text-[11px] font-semibold text-[#065f46]">
+                                {selectedFunding.note.stageCount} Staged Tranches
+                              </span>
+                            )}
+                          </div>
                           <span className="mono text-[12px] font-semibold text-[#116b45]">
                             {"$" + usdc(remaining)} USDC remaining
                           </span>
                         </div>
-                        <div className="mt-3 grid grid-cols-3 gap-3 text-[13px]">
+
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-[var(--muted)]">
+                          <span>Vault:</span>
+                          <a
+                            href={contractUrl(selectedFunding.vault.id)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mono inline-flex items-center gap-1 font-semibold text-[var(--ink)] hover:text-[#116b45]"
+                          >
+                            {short(selectedFunding.vault.id, 8, 6)} <ExternalLink size={11} />
+                          </a>
+                        </div>
+
+                        <div className="mt-4 grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-4">
                           <div>
-                            <span className="block text-[var(--muted)]">Target</span>
-                            <span className="tnum font-semibold">{"$" + usdc(funding.raiseTarget)}</span>
+                            <span className="block text-[var(--muted)]">Raised</span>
+                            <span className="tnum font-semibold text-[#116b45]">
+                              {"$" + usdc(selectedFunding.note.raised)}
+                            </span>
                           </div>
                           <div>
-                            <span className="block text-[var(--muted)]">Cap</span>
-                            <span className="tnum font-semibold">{"$" + usdc(funding.repayCap)}</span>
+                            <span className="block text-[var(--muted)]">Target</span>
+                            <span className="tnum font-semibold">{"$" + usdc(selectedFunding.note.raiseTarget)}</span>
+                          </div>
+                          <div>
+                            <span className="block text-[var(--muted)]">Repay Cap</span>
+                            <span className="tnum font-semibold">{"$" + usdc(selectedFunding.note.repayCap)}</span>
                           </div>
                           <div>
                             <span className="block text-[var(--muted)]">Take Rate</span>
-                            <span className="tnum font-semibold">{(funding.takeRateBps / 100).toFixed(0)}%</span>
+                            <span className="tnum font-semibold">
+                              {(selectedFunding.note.takeRateBps / 100).toFixed(0)}%
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="mt-4">
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-[#e2e5de]">
+                            <div
+                              className="h-full rounded-full bg-[#10b981] transition-all duration-500"
+                              style={{
+                                width:
+                                  Math.min(
+                                    100,
+                                    Math.max(
+                                      4,
+                                      Math.round(
+                                        (Number(selectedFunding.note.raised) /
+                                          Math.max(1, Number(selectedFunding.note.raiseTarget))) *
+                                          100,
+                                      ),
+                                    ),
+                                  ) + "%",
+                              }}
+                            />
                           </div>
                         </div>
                       </div>
 
-                      <label className="block">
-                        <span className="mono text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">Contribution Amount (USDC)</span>
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="mono text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
+                            Contribution Amount (USDC)
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {["5", "10", "25"].map((preset) => (
+                              <button
+                                key={preset}
+                                type="button"
+                                onClick={() => setAmount(preset)}
+                                className={
+                                  "mono rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors " +
+                                  (amount === preset
+                                    ? "border-[#0f1110] bg-[#0f1110] text-[#d5f518]"
+                                    : "border-[var(--hair)] bg-[#f9faf7] text-[var(--grey)] hover:border-[var(--ink)]")
+                                }
+                              >
+                                ${preset}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                         <input
                           type="number"
                           min="1"
-                          placeholder="100"
+                          placeholder="10"
                           value={amount}
                           onChange={(e) => setAmount(e.target.value)}
                           className="tnum mt-1.5 w-full rounded-2xl border border-[var(--hair)] bg-[#f9faf7] px-4 py-3 text-[16px] font-semibold outline-none focus:border-[#0d0e0d]"
                         />
-                      </label>
+                      </div>
 
-                      <div className="btn-group">
-                        <button type="button" onClick={() => fund(funding)} disabled={busy !== null} className="btn-lime">
-                          <span className="inline-flex items-center gap-2">
-                            {busy === "Buy shares" && <Loader2 size={15} className="animate-spin" />}
-                            {wallet.address ? "Buy shares in Freighter" : "Connect & buy shares"}
-                          </span>
-                        </button>
-                        <button type="button" onClick={() => fund(funding)} disabled={busy !== null} className="btn-round" aria-label="Buy shares">
-                          <ArrowUpRight size={17} />
+                      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                        <div className="btn-group w-full sm:w-auto">
+                          <button
+                            type="button"
+                            onClick={() => fundWithFreighter(selectedFunding.vault.id, selectedFunding.note)}
+                            disabled={busy !== null}
+                            className="btn-lime min-w-0 flex-1 sm:flex-initial"
+                          >
+                            <span className="inline-flex items-center gap-2 truncate">
+                              {busy?.startsWith("Fund Note") && <Loader2 size={15} className="shrink-0 animate-spin" />}
+                              <span className="truncate">
+                                {wallet.address ? "Buy Shares in Freighter" : "Connect & Buy Shares"}
+                              </span>
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => fundWithFreighter(selectedFunding.vault.id, selectedFunding.note)}
+                            disabled={busy !== null}
+                            className="btn-round"
+                            aria-label="Buy shares in Freighter"
+                          >
+                            <ArrowUpRight size={17} />
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => fundWithDemoBacker(selectedFunding.vault.id, selectedFunding.note)}
+                          disabled={busy !== null}
+                          className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-full border border-[#0d0e0d] bg-white px-5 text-[13.5px] font-semibold text-[#0d0e0d] transition-colors hover:bg-[#0f1110] hover:text-[#d5f518] disabled:opacity-50 sm:w-auto"
+                        >
+                          {busy === "Demo fund" ? (
+                            <Loader2 size={14} className="animate-spin" />
+                          ) : (
+                            <Coins size={14} />
+                          )}
+                          {busy === "Demo fund"
+                            ? "Funding on Testnet..."
+                            : `Fund $${Math.min(25, Math.max(1, Number(amount) || 5))} (Testnet Backer)`}
                         </button>
                       </div>
                     </div>
@@ -581,10 +985,17 @@ export function NotesView() {
                     <div className="rounded-2xl border border-[var(--hair)] bg-[#f9faf7] p-6">
                       <p className="font-semibold text-[var(--ink)]">No note is currently in the Funding window.</p>
                       <p className="mt-1.5 text-[14px] text-[var(--grey)]">
-                        {active
-                          ? "Note #" + active.id + " is already filled and actively repaying (" + usdc(active.repaid) + " / " + usdc(active.repayCap) + " USDC). You can claim accrued yield below or run paid calls in the Simulator."
-                          : "Switch to Issue Note to open a new funding round as the vault seller."}
+                        {primaryActive
+                          ? "Primary Vault Note #" + primaryActive.id + " is actively repaying (" + usdc(primaryActive.repaid) + " / " + usdc(primaryActive.repayCap) + " USDC). Open a brand-new live note in one click to test Funding right away."
+                          : "Open a new funding round to test backing on Stellar Testnet."}
                       </p>
+                      <button
+                        type="button"
+                        onClick={() => setTab("issue")}
+                        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#0f1110] px-4 py-2 text-[13px] font-semibold text-[#d5f518]"
+                      >
+                        Go to Issue Note <ArrowUpRight size={14} />
+                      </button>
                     </div>
                   )}
                 </motion.div>
@@ -592,47 +1003,49 @@ export function NotesView() {
             </AnimatePresence>
           </div>
 
-          {/* Claims & Refunds */}
-          <div className="soft-card p-6 md:p-7">
+          {/* Claims & Refunds across all vaults */}
+          <div className="soft-card p-5 sm:p-6 md:p-7">
             <span className="eyebrow">Backer Actions</span>
             <h3 className="mt-2 text-[20px] font-bold tracking-tight">Claim accrued USDC &amp; escrow refunds</h3>
 
             <div className="mt-4 divide-y divide-[var(--hair)]">
-              {repayableNotes.map((n) => (
-                <div key={n.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="mono font-bold">Note #{n.id}</span>
-                      <StatusPill status={n.status} />
-                      {n.stageCount > 1 && (
-                        <span className="mono rounded-full border border-[var(--hair)] bg-[var(--surface-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ink)]">
-                          Stage {n.stagesReleased}/{n.stageCount}
-                          {Number(n.principalLocked) > 0 ? " · $" + usdc(n.principalLocked, 0) + " locked" : ""}
-                        </span>
-                      )}
-                      <span className="tnum text-[13px] text-[var(--grey)]">
-                        {"$" + usdc(n.repaid)} / {"$" + usdc(n.repayCap)} repaid
+              {repayableNotes.map(({ vault: v, note: n }) => (
+                <div key={`${v.id}-${n.id}`} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="mono font-bold">Note #{n.id}</span>
+                    <StatusPill status={n.status} />
+                    <span className="mono text-[11px] text-[var(--muted)]">{short(v.id, 4, 4)}</span>
+                    {n.stageCount > 1 && (
+                      <span className="mono rounded-full border border-[var(--hair)] bg-[var(--surface-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ink)]">
+                        Stage {n.stagesReleased}/{n.stageCount}
+                        {Number(n.principalLocked) > 0 ? " · $" + usdc(n.principalLocked, 0) + " locked" : ""}
                       </span>
-                    </div>
+                    )}
+                    <span className="tnum text-[13px] text-[var(--grey)]">
+                      {"$" + usdc(n.repaid)} / {"$" + usdc(n.repayCap)} repaid
+                    </span>
+                  </div>
                   <button
                     type="button"
                     disabled={!wallet.address || busy !== null}
-                    onClick={() => simple("Claim note #" + n.id, "claim", { backer: wallet.address, note_id: n.id })}
+                    onClick={() => simple("Claim note #" + n.id, "claim", { backer: wallet.address, note_id: n.id }, "vault", v.id)}
                     className="rounded-full border border-[#0d0e0d] px-4 py-1.5 text-[13px] font-semibold transition-colors hover:bg-[#0d0e0d] hover:text-[#d5f518] disabled:opacity-40"
                   >
                     Claim USDC
                   </button>
                 </div>
               ))}
-              {cancelledNotes.map((n) => (
-                <div key={n.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+              {cancelledNotes.map(({ vault: v, note: n }) => (
+                <div key={`${v.id}-${n.id}`} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
                   <div className="flex items-center gap-3">
                     <span className="mono font-bold">Note #{n.id}</span>
                     <StatusPill status={n.status} />
+                    <span className="mono text-[11px] text-[var(--muted)]">{short(v.id, 4, 4)}</span>
                   </div>
                   <button
                     type="button"
                     disabled={!wallet.address || busy !== null}
-                    onClick={() => simple("Refund note #" + n.id, "refund", { backer: wallet.address, note_id: n.id })}
+                    onClick={() => simple("Refund note #" + n.id, "refund", { backer: wallet.address, note_id: n.id }, "vault", v.id)}
                     className="rounded-full border border-[#0d0e0d] px-4 py-1.5 text-[13px] font-semibold transition-colors hover:bg-[#0d0e0d] hover:text-[#d5f518] disabled:opacity-40"
                   >
                     Refund escrow
@@ -649,9 +1062,9 @@ export function NotesView() {
                 <p className="mono text-[11px] uppercase tracking-[0.14em] text-[var(--muted)]">Submitted Transactions</p>
                 <ul className="mt-2 space-y-1.5 text-[13px]">
                   {done.map((d) => (
-                    <li key={d.hash} className="flex items-center justify-between">
-                      <span className="font-medium">{d.label}</span>
-                      <a href={txUrl(d.hash)} target="_blank" rel="noreferrer" className="mono inline-flex items-center gap-1 text-[#116b45]">
+                    <li key={d.hash} className="flex items-center justify-between gap-2">
+                      <span className="min-w-0 truncate font-medium">{d.label}</span>
+                      <a href={txUrl(d.hash)} target="_blank" rel="noreferrer" className="mono inline-flex shrink-0 items-center gap-1 text-[#116b45]">
                         {short(d.hash, 8, 6)} <ArrowUpRight size={12} />
                       </a>
                     </li>

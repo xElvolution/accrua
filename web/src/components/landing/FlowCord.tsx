@@ -9,35 +9,40 @@ import { contractUrl, short, usdc } from "@/lib/types";
 
 const STEPS = [
   {
-    n: "01",
+    key: "request",
+    phase: "Request",
     title: "HTTP 402 Request",
     desc: "A developer or AI agent calls your paid API endpoint. The gateway replies HTTP 402 with the exact USDC price and your Soroban vault address.",
     icon: Terminal,
     align: "left" as const,
   },
   {
-    n: "02",
+    key: "settle",
+    phase: "Settlement",
     title: "Facilitator Settlement",
     desc: "The payer signs a Stellar USDC authorization. The x402 facilitator verifies and settles the payment directly to the vault in ~5 seconds.",
     icon: Cpu,
     align: "right" as const,
   },
   {
-    n: "03",
+    key: "split",
+    phase: "Routing",
     title: "Vault Split",
     desc: "A permissionless sync() call reads the vault balance delta and atomically splits the agreed take rate (e.g. 20%) to backers and 80% to the seller.",
     icon: Layers,
     align: "left" as const,
   },
   {
-    n: "04",
+    key: "claim",
+    phase: "Yield",
     title: "Backer Claim",
     desc: "Backers accrue pro-rata USDC on every ledger. Shares are transferable on-chain and claimable anytime up to the fixed repayment cap.",
     icon: Coins,
     align: "right" as const,
   },
   {
-    n: "05",
+    key: "payout",
+    phase: "Cashflow",
     title: "Seller Payout",
     desc: "The seller keeps operating cashflow on every call. Once the note reaches its cap, 100% of future x402 revenue flows straight to the seller.",
     icon: Wallet,
@@ -69,19 +74,20 @@ export function FlowCord() {
 
   return (
     <div id="how-it-works" className="relative">
-      <section ref={emeraldRef} className="emerald-stage relative overflow-hidden pt-24 pb-0 text-white md:pt-32">
+      <section ref={emeraldRef} className="emerald-stage relative overflow-hidden pt-20 pb-0 text-white md:pt-32">
         <div className="pointer-events-none absolute left-1/2 top-0 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-[#d5f518]/10 blur-[120px]" />
 
         <div className="wrap relative z-10">
           <div className="mx-auto max-w-3xl text-center">
             <span className="eyebrow on-dark">Settlement Lifecycle</span>
-            <h2 className="h-display mt-4 text-[38px] sm:text-[50px] md:text-[62px]">
+            <h2 className="h-display mt-4 text-[36px] sm:text-[50px] md:text-[62px]">
               How every paid API call splits on Stellar,{" "}
               <span className="text-[#d5f518]">step by step.</span>
             </h2>
           </div>
 
-          <div className="relative mx-auto mt-16 max-w-4xl pb-24 md:pb-28">
+          <div className="relative mx-auto mt-14 max-w-4xl pb-20 md:mt-16 md:pb-28">
+            {/* Desktop S-curve glowing cord */}
             <svg
               viewBox="0 0 800 1200"
               fill="none"
@@ -114,22 +120,55 @@ export function FlowCord() {
               />
             </svg>
 
-            <div className="relative z-10 space-y-12 md:space-y-16">
+            {/* Mobile continuous glowing cord weaving gently down the center spine to the lanyard seam */}
+            <svg
+              viewBox="0 0 120 1200"
+              fill="none"
+              preserveAspectRatio="none"
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 left-1/2 h-full w-24 -translate-x-1/2 md:hidden"
+            >
+              <defs>
+                <filter id="cord-glow-mobile" x="-50%" y="-10%" width="200%" height="120%">
+                  <feGaussianBlur stdDeviation="4.5" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+              <path
+                d="M 60 0 C 60 95, 40 160, 60 250 C 80 340, 80 420, 60 510 C 40 600, 40 680, 60 770 C 80 860, 80 940, 60 1030 C 48 1100, 60 1150, 60 1200"
+                stroke="rgba(213, 245, 24, 0.2)"
+                strokeWidth="5"
+                strokeLinecap="round"
+              />
+              <motion.path
+                d="M 60 0 C 60 95, 40 160, 60 250 C 80 340, 80 420, 60 510 C 40 600, 40 680, 60 770 C 80 860, 80 940, 60 1030 C 48 1100, 60 1150, 60 1200"
+                stroke="#d5f518"
+                strokeWidth="5"
+                strokeLinecap="round"
+                filter="url(#cord-glow-mobile)"
+                style={{ pathLength }}
+              />
+            </svg>
+
+            <div className="relative z-10 space-y-10 md:space-y-16">
               {STEPS.map((s, idx) => {
                 const Icon = s.icon;
                 const isRight = s.align === "right";
                 return (
                   <motion.div
-                    key={s.n}
+                    key={s.key}
                     initial={{ opacity: 0, y: 24 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, margin: "-60px" }}
                     transition={{ duration: 0.42, delay: idx * 0.03 }}
-                    className={"flex flex-col gap-4 md:flex-row md:items-center " + (isRight ? "md:justify-end" : "md:justify-start")}
+                    className={"flex flex-col items-center gap-4 md:flex-row md:items-center " + (isRight ? "md:justify-end" : "md:justify-start")}
                   >
                     <div
                       className={
-                        "flex max-w-md items-start gap-5 rounded-[26px] border border-white/10 bg-[#04221a]/90 p-6 backdrop-blur-md shadow-[0_18px_45px_rgba(0,0,0,0.28)] " +
+                        "flex w-full max-w-md items-start gap-4 rounded-[24px] border border-white/10 bg-[#04221a]/92 p-5 backdrop-blur-md shadow-[0_18px_45px_rgba(0,0,0,0.28)] sm:gap-5 sm:rounded-[26px] sm:p-6 " +
                         (isRight ? "md:flex-row-reverse md:text-right" : "")
                       }
                     >
@@ -138,16 +177,16 @@ export function FlowCord() {
                         whileInView={{ scale: 1, rotate: 0 }}
                         viewport={{ once: true, margin: "-50px" }}
                         transition={{ type: "spring", stiffness: 320, damping: 18 }}
-                        className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#d5f518] text-[#07382b] shadow-[0_0_28px_rgba(213,245,24,0.35)]"
+                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#d5f518] text-[#07382b] shadow-[0_0_28px_rgba(213,245,24,0.35)] sm:h-14 sm:w-14"
                       >
-                        <Icon size={24} strokeWidth={2.2} />
+                        <Icon size={22} strokeWidth={2.2} />
                       </motion.div>
-                      <div>
-                        <span className="mono text-[11px] font-semibold tracking-[0.16em] text-[#d5f518]">
-                          STEP {s.n}
+                      <div className="min-w-0">
+                        <span className="mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#d5f518]">
+                          {s.phase}
                         </span>
-                        <h3 className="mt-1 text-[21px] font-bold tracking-tight text-white">{s.title}</h3>
-                        <p className="mt-2 text-[14px] leading-relaxed text-[#b8ebd0]/85">{s.desc}</p>
+                        <h3 className="mt-1 text-[19px] font-bold tracking-tight text-white sm:text-[21px]">{s.title}</h3>
+                        <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#b8ebd0]/85 sm:mt-2 sm:text-[14px]">{s.desc}</p>
                       </div>
                     </div>
                   </motion.div>
@@ -159,29 +198,62 @@ export function FlowCord() {
       </section>
 
       <section id="security" className="relative overflow-hidden pb-24 pt-0 md:pb-32">
+        {/* Desktop cord handoff curving from center emerald seam into right-column lanyard */}
         <div className="wrap relative">
           <svg
             viewBox="0 0 1200 110"
             fill="none"
             preserveAspectRatio="none"
             aria-hidden
-            className="pointer-events-none hidden h-[110px] w-full md:block"
+            className="pointer-events-none hidden h-[110px] w-full lg:block"
           >
+            <defs>
+              <filter id="cord-handoff-glow" x="-10%" y="-40%" width="120%" height="180%">
+                <feGaussianBlur stdDeviation="3.5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
             <path
               d="M 600 0 C 600 58, 760 72, 955 72 C 1015 72, 1020 84, 1020 110"
               stroke="#c5e800"
               strokeWidth="5.5"
               strokeLinecap="round"
+              filter="url(#cord-handoff-glow)"
             />
           </svg>
         </div>
 
-        <div className="wrap grid items-start gap-12 pt-6 md:pt-0 lg:grid-cols-12">
-          <div className="lg:col-span-7 lg:pt-8">
+        {/* Mobile & tablet cord handoff continuing straight from emerald center directly into the lanyard ring */}
+        <div className="flex justify-center lg:hidden" aria-hidden>
+          <svg viewBox="0 0 80 72" fill="none" className="h-[68px] w-[80px] overflow-visible">
+            <defs>
+              <filter id="cord-handoff-mobile" x="-60%" y="-20%" width="220%" height="140%">
+                <feGaussianBlur stdDeviation="3.5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+            <path
+              d="M 40 0 C 40 24, 34 44, 40 72"
+              stroke="#c5e800"
+              strokeWidth="5"
+              strokeLinecap="round"
+              filter="url(#cord-handoff-mobile)"
+            />
+          </svg>
+        </div>
+
+        <div className="wrap grid items-start gap-12 pt-0 lg:grid-cols-12">
+          <div className="order-last lg:order-first lg:col-span-7 lg:pt-8">
             <span className="inline-flex items-center gap-2 rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-3.5 py-1.5 text-[12px] font-semibold text-[#065f46]">
               <span className="live-dot" /> Verified on Stellar Testnet
             </span>
-            <h2 className="h-display mt-5 text-[38px] sm:text-[48px] md:text-[56px]">
+            <h2 className="h-display mt-5 text-[36px] sm:text-[48px] md:text-[56px]">
               Audit-ready Soroban contracts,{" "}
               <span className="mark">zero custody.</span>
             </h2>
@@ -231,7 +303,7 @@ export function FlowCord() {
             </div>
           </div>
 
-          <div className="flex flex-col items-center lg:col-span-5 lg:items-center">
+          <div className="order-first -mt-1 flex flex-col items-center lg:order-last lg:col-span-5 lg:mt-0 lg:items-center">
             <div
               className="relative flex flex-col items-center"
               onMouseMove={(e) => {
@@ -255,7 +327,7 @@ export function FlowCord() {
                 </div>
                 <div className="h-4 w-3 rounded-b bg-[#b9c0ba]" />
 
-                <div className="relative -mt-1 w-[300px] overflow-hidden rounded-[26px] border border-white/15 bg-gradient-to-br from-[#0f1110] via-[#131d18] to-[#07382b] p-6 text-white shadow-[0_30px_70px_rgba(7,56,43,0.32)] sm:w-[325px]">
+                <div className="relative -mt-1 w-[300px] max-w-[calc(100vw-36px)] overflow-hidden rounded-[26px] border border-white/15 bg-gradient-to-br from-[#0f1110] via-[#131d18] to-[#07382b] p-6 text-white shadow-[0_30px_70px_rgba(7,56,43,0.32)] sm:w-[325px]">
                   <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#d5f518]/20 blur-2xl" />
                   <div className="mx-auto mb-5 h-1.5 w-12 rounded-full bg-white/20" />
 

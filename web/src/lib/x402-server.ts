@@ -10,6 +10,7 @@ import { createEd25519Signer } from "@x402/stellar";
 import { ExactStellarScheme as ExactStellarFacilitator } from "@x402/stellar/exact/facilitator";
 import { ExactStellarScheme } from "@x402/stellar/exact/server";
 import {
+  APP_URL,
   HORIZON_URL,
   RPC_URL,
   USDC_SAC_ID,
@@ -83,13 +84,28 @@ export function getPaidServer() {
   return cached;
 }
 
+export function resolvePublicUrl(req: Request): string {
+  const url = new URL(req.url);
+  const configured = (APP_URL || "").replace(/\/$/, "");
+  if (configured && !/0\.0\.0\.0|127\.0\.0\.1|localhost/.test(configured)) {
+    return `${configured}${url.pathname}${url.search}`;
+  }
+  const fwdHost = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  const fwdProto = (req.headers.get("x-forwarded-proto") ?? "https").split(",")[0].trim();
+  if (fwdHost && !/0\.0\.0\.0|127\.0\.0\.1|localhost/.test(fwdHost)) {
+    return `${fwdProto}://${fwdHost}${url.pathname}${url.search}`;
+  }
+  return `https://accrua.ovlelab.com${url.pathname}${url.search}`;
+}
+
 export function adapterFor(req: Request): HTTPAdapter {
   const url = new URL(req.url);
+  const publicUrl = resolvePublicUrl(req);
   return {
     getHeader: (name: string) => req.headers.get(name) ?? undefined,
     getMethod: () => req.method,
     getPath: () => url.pathname,
-    getUrl: () => req.url,
+    getUrl: () => publicUrl,
     getAcceptHeader: () => req.headers.get("accept") ?? "*/*",
     getUserAgent: () => req.headers.get("user-agent") ?? "",
     getQueryParams: () => Object.fromEntries(url.searchParams.entries()),

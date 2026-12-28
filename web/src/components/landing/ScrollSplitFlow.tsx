@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 
 const STEPS = [
   {
-    num: "01",
+    num: 1,
     tag: "HTTP 402 PAYMENT",
     title: "API / x402 Payment Arrives",
     amount: "$100.00 USDC",
@@ -18,7 +18,7 @@ const STEPS = [
     code: "HTTP/1.1 402 Payment Required -> X-PAYMENT: 100.00 USDC",
   },
   {
-    num: "02",
+    num: 2,
     tag: "SOROBAN SMART CONTRACT",
     title: "Soroban Vault Executes Atomic Split",
     amount: "RevenueVault.settle()",
@@ -28,10 +28,10 @@ const STEPS = [
     backerAmt: "$20.00",
     vaultState: "Splitting 80% / 20% atomically",
     progress: 55,
-    code: "RevenueVault::settle(note_id: 4, usdc: 100_0000000)",
+    code: "RevenueVault::settle(note_id: 3, usdc: 100_0000000)",
   },
   {
-    num: "03",
+    num: 3,
     tag: "OPERATING CASHFLOW",
     title: "Builder Keeps 80% Instantly",
     amount: "+$80.00 USDC",
@@ -44,7 +44,7 @@ const STEPS = [
     code: "transfer(vault -> seller_wallet, +80.00 USDC) // 5.1s",
   },
   {
-    num: "04",
+    num: 4,
     tag: "AUTOMATIC REPAYMENT",
     title: "Backers Accrue 20% On-Chain",
     amount: "+$20.00 USDC",
@@ -54,7 +54,7 @@ const STEPS = [
     backerAmt: "$20.00",
     vaultState: "Backers accrued +$20.00 USDC",
     progress: 100,
-    code: "accrue_pro_rata(note_id: 4, +20.00 USDC) // claimable",
+    code: "accrue_pro_rata(note_id: 3, +20.00 USDC) // claimable",
   },
 ] as const;
 
@@ -155,7 +155,7 @@ export function ScrollSplitFlow() {
                           <Icon size={15} />
                         </span>
                         <span className="mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--emerald-text)]">
-                          {s.num} &middot; {s.tag}
+                          {s.tag}
                         </span>
                       </div>
                       <span
@@ -194,7 +194,7 @@ export function ScrollSplitFlow() {
                   </span>
                   <div>
                     <p className="mono text-[10.5px] uppercase tracking-[0.15em] text-[#6ee7b7]">
-                      Step {active.num} of 04
+                      Stage {active.num} of 4
                     </p>
                     <p className="text-[15px] font-bold text-white">{active.title}</p>
                   </div>

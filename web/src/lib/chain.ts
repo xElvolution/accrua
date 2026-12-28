@@ -214,12 +214,22 @@ export async function readVault(vault: string): Promise<VaultView> {
 
 export async function listVaults(): Promise<string[]> {
   const count = n(await read<number>(FACTORY_ID, "vault_count"));
-  const vaults: string[] = [];
-  for (let i = 0; i < count; i++) {
-    vaults.push(unwrap<string>(await read(FACTORY_ID, "vault_at", { index: i })));
+  const indices: number[] = [];
+  // Keep vault reads fast even if many judges deploy vaults: always include
+  // index 0 + up to the 9 most recent vaults from the Factory.
+  if (count <= 10) {
+    for (let i = 0; i < count; i++) indices.push(i);
+  } else {
+    indices.push(0);
+    for (let i = count - 9; i < count; i++) indices.push(i);
   }
-  if (!vaults.includes(VAULT_ID)) vaults.unshift(VAULT_ID);
-  return vaults;
+  const fetched = await Promise.all(
+    indices.map((index) => read<string>(FACTORY_ID, "vault_at", { index }).then(unwrap<string>)),
+  );
+  const unique = Array.from(new Set(fetched));
+  const ordered = unique.filter((id) => id !== VAULT_ID);
+  ordered.unshift(VAULT_ID);
+  return ordered;
 }
 
 const EVENT_START_LEDGER = Number(process.env.EVENT_START_LEDGER ?? 6418272);

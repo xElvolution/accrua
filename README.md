@@ -1,5 +1,9 @@
 # Accrua
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-d5f518.svg?style=flat-square&labelColor=0f1110)](LICENSE)
+[![Release v2.0.0](https://img.shields.io/badge/Release-v2.0.0-10b981.svg?style=flat-square&labelColor=0f1110)](https://github.com/xElvolution/accrua/releases/tag/v2.0.0)
+[![Stellar Testnet](https://img.shields.io/badge/Stellar-Testnet%20Protocol%2030-07382b.svg?style=flat-square&labelColor=0f1110)](https://accrua.ovlelab.com)
+
 **On-chain revenue-based credit vaults on Stellar Soroban for x402 paid APIs.**
 
 API builders raise upfront USDC against future per-request revenue. Every customer `HTTP 402` (`x402`) USDC payment routes through the seller's non-custodial Soroban Revenue Vault and splits atomically between the builder (`80%`) and note backers (`20%`) until the fixed repayment cap (`1.10x–1.30x`) is reached.
@@ -7,11 +11,13 @@ API builders raise upfront USDC against future per-request revenue. Every custom
 - **Live Web App (HTTPS):** [https://accrua.ovlelab.com](https://accrua.ovlelab.com)
 - **Live Vault Dashboard:** [https://accrua.ovlelab.com/app/vaults](https://accrua.ovlelab.com/app/vaults)
 - **Live x402 Simulator & Diversion Guard:** [https://accrua.ovlelab.com/app/simulator](https://accrua.ovlelab.com/app/simulator)
+- **Live Funding & Issue Note Desk:** [https://accrua.ovlelab.com/app/notes](https://accrua.ovlelab.com/app/notes)
 - **x402 Vault Binding Manifest:** [https://accrua.ovlelab.com/.well-known/accrua-x402.json](https://accrua.ovlelab.com/.well-known/accrua-x402.json)
 - **Live Safeguards & Sybil Audit API:** [https://accrua.ovlelab.com/api/safeguards](https://accrua.ovlelab.com/api/safeguards)
 - **34-Transaction Testnet Proof Log:** [TESTNET_PROOF.md](TESTNET_PROOF.md)
 - **Mentor & Security Architecture Brief:** [MENTOR_REVIEW_BRIEF.md](MENTOR_REVIEW_BRIEF.md)
 - **Investor & Technical Decks:** [Accrua-Overview.pdf](docs/Accrua-Overview.pdf) · [Accrua-Overview-v2.pdf](docs/Accrua-Overview-v2.pdf)
+- **License:** [MIT License](LICENSE)
 
 ---
 
@@ -22,7 +28,9 @@ Every contract, Wasm hash, and end-to-end scenario below is live on Stellar Test
 | Component | Contract / Hash | Verification / Explorer |
 |---|---|---|
 | **Accrua v2 Factory** | `CBEZU3TCHXDZTMKHLIWWZVIV3ARVMKLMTNEBYDVK6OK7IH36WRSHQZRL` | [View Contract](https://stellar.expert/explorer/testnet/contract/CBEZU3TCHXDZTMKHLIWWZVIV3ARVMKLMTNEBYDVK6OK7IH36WRSHQZRL) · Wasm `c2450964...37b2` (4,325 B) |
-| **Primary Seller Vault (v2)** | `CB7UF7B3FVQ32EETIPZ2PIYEFDRDIIBGIYQJW6CWKIRM6O3VPHEKYO3S` | [View Contract](https://stellar.expert/explorer/testnet/contract/CB7UF7B3FVQ32EETIPZ2PIYEFDRDIIBGIYQJW6CWKIRM6O3VPHEKYO3S) · Wasm `5bc7443a...ddb6` (37,778 B) |
+| **Primary Seller Vault (v2)** | `CB7UF7B3FVQ32EETIPZ2PIYEFDRDIIBGIYQJW6CWKIRM6O3VPHEKYO3S` | [View Contract](https://stellar.expert/explorer/testnet/contract/CB7UF7B3FVQ32EETIPZ2PIYEFDRDIIBGIYQJW6CWKIRM6O3VPHEKYO3S) · Wasm `5bc7443a...ddb6` (37,778 B) · Active x402 Repaying Note `#3` |
+| **Open Funding Vault (v2)** | `CAT2ZPZAAJU5QEABUYTEZLVHF45TOLY4ZRT4LQJJNJOJJFCROK5MFEAO` | [View Contract](https://stellar.expert/explorer/testnet/contract/CAT2ZPZAAJU5QEABUYTEZLVHF45TOLY4ZRT4LQJJNJOJJFCROK5MFEAO) · Active Funding Note `#1` (`$20 / $200`, 4 staged tranches) |
+| **Sandbox Seller Vault (v2)** | `CA54SOJI43UQHVG3HU2PV2R3VMURMSGASBZQX4E5T3DABEXSNALTJXC2` | [View Contract](https://stellar.expert/explorer/testnet/contract/CA54SOJI43UQHVG3HU2PV2R3VMURMSGASBZQX4E5T3DABEXSNALTJXC2) · Ready for live `open_note_staged` testing |
 | **Delinquency Proof Vault (v2)** | `CDI3CDPPMPMTEGT4FYAKHFDHAKZNYYJ3K75D3RYUO2AIOZTHQQO3BERK` | [View Contract](https://stellar.expert/explorer/testnet/contract/CDI3CDPPMPMTEGT4FYAKHFDHAKZNYYJ3K75D3RYUO2AIOZTHQQO3BERK) · Proves locked-principal return + 30d workout |
 | **Settlement Asset (Test USDC SAC)** | `CD2VOGM7FSUTJOGMJTQYOO5FGMNSHABEBHJCIRLZ3MZPX7UJ3Z27JZYB` | [View Contract](https://stellar.expert/explorer/testnet/contract/CD2VOGM7FSUTJOGMJTQYOO5FGMNSHABEBHJCIRLZ3MZPX7UJ3Z27JZYB) · Issuer `GCWT6JKS...QBB4L` |
 | **On-Chain Endpoint Commitment** | `44ed0deb55672342153a26571f793f2990b1eb80eb84bd6fe6a783a5483d0e60` | [Commit Tx](https://stellar.expert/explorer/testnet/tx/0298f57ac59200ae556ed9a10e27a22aeec8a42cef8ea22ad88008c30dcde75a) · `https://accrua.ovlelab.com/api/x402/market-brief` |
@@ -110,10 +118,10 @@ Built with Next.js 16, React 19, Tailwind CSS 4, `@stellar/stellar-sdk`, `@x402/
 
 ## Quick Demo Guide (60 Seconds)
 
-1. Open **[https://accrua.ovlelab.com/app/vaults](https://accrua.ovlelab.com/app/vaults)** — inspect live active Note `#3` (`Stage 1/4 · $150 locked`) and the **Grade `A` (98/100)** Safeguards card, then toggle **Simulate Diversion** to see it drop to **Grade `F`**.
-2. Click **Send $1.00 API Payment** (or visit **[`/app/simulator`](https://accrua.ovlelab.com/app/simulator)**) to execute a real Stellar Testnet x402 USDC payment + atomic `80/20` vault split and inspect both Stellar Expert transaction hashes.
+1. Open **[https://accrua.ovlelab.com/app/vaults](https://accrua.ovlelab.com/app/vaults)** — inspect live active Note `#3` (`Stage 1/4 · $150 locked`), the live **Open Funding Round** banner, and the **Grade `A` (98/100)** Safeguards card, then toggle **Simulate Diversion** to see it drop to **Grade `F`**.
+2. Click **Send $1.00 API Payment** (or visit **[`/app/simulator`](https://accrua.ovlelab.com/app/simulator)**) to execute a real Stellar Testnet x402 USDC payment + atomic `80/20` vault split and inspect both Stellar Expert transaction hashes and the canonical `https://accrua.ovlelab.com/api/x402/market-brief` challenge.
 3. Click **Test Diversion Guard** in `/app/simulator` to watch a rogue `payTo` challenge get blocked before signing (`$0.00` spent).
-4. Visit **[`/app/notes`](https://accrua.ovlelab.com/app/notes)** → **Issue Note (Seller)** to configure staged payout tranches (`1x–12x`) and see live upfront vs. escrow projections.
+4. Visit **[`/app/notes`](https://accrua.ovlelab.com/app/notes)** → **Fund Note** to back live open Note `#1` (with Freighter + built-in 50 Test USDC faucet or 1-click Testnet Backer), or switch to **Issue Note** to deploy your own Soroban Vault via the Factory and open a staged note (`1x–12x`) on chain.
 
 ---
 
@@ -145,3 +153,9 @@ No secret keys are committed to this repository. For live demo simulation & self
 
 ### Production HTTPS
 For standalone VPS deployments without an existing reverse proxy, see [`deploy/setup-https.sh`](deploy/setup-https.sh) and [`deploy/Caddyfile`](deploy/Caddyfile). On multi-app hosts running Nginx + Certbot (like `accrua.ovlelab.com`), reverse-proxy port `443` directly to `127.0.0.1:4110` and set `INTERNAL_APP_URL=http://127.0.0.1:4110`.
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).

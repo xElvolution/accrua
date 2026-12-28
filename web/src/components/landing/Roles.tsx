@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { motion, useMotionValue, useSpring, AnimatePresence } from "motion/react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Coins, Cpu, FileSpreadsheet, ShieldAlert, Terminal } from "lucide-react";
 import { useState } from "react";
 
 const MECHANISMS = [
   {
-    n: "01",
+    key: "securitization",
+    icon: FileSpreadsheet,
     title: "Revenue Securitization",
     sub: "Upfront USDC capital",
     desc: "API sellers open a fixed-cap revenue note with a custom raise target, repayment multiple, and take rate. Zero equity dilution.",
@@ -15,7 +16,8 @@ const MECHANISMS = [
     preview: { tag: "NOTE TERMS", headline: "$500 -> $600 Cap", metric: "20% revenue slice", accent: "Instant advance on fill" },
   },
   {
-    n: "02",
+    key: "gateway",
+    icon: Terminal,
     title: "HTTP 402 Gateway",
     sub: "Machine-native monetization",
     desc: "Clients and AI agents hit your endpoint, receive a standard HTTP 402 challenge, and pay in USDC with zero invoicing friction.",
@@ -24,7 +26,8 @@ const MECHANISMS = [
     preview: { tag: "HTTP 402", headline: "GET /market-brief", metric: "1.00 USDC exact", accent: "Facilitator settled" },
   },
   {
-    n: "03",
+    key: "split",
+    icon: Cpu,
     title: "Automatic Vault Split",
     sub: "Deterministic Soroban sync",
     desc: "Incoming USDC lands directly in the seller's Soroban vault. Every sync splits the take rate to backers and routes the rest to the seller.",
@@ -33,7 +36,8 @@ const MECHANISMS = [
     preview: { tag: "WATERFALL", headline: "0.20 / 0.80 USDC", metric: "Permissionless sync()", accent: "On-chain accounting" },
   },
   {
-    n: "04",
+    key: "claims",
+    icon: Coins,
     title: "Pro-Rata Backer Claims",
     sub: "Transferable note shares",
     desc: "Backers receive proportional shares of the revenue stream, can transfer positions on-chain, and claim accrued USDC at any ledger.",
@@ -42,7 +46,8 @@ const MECHANISMS = [
     preview: { tag: "BACKER POOL", headline: "100% Pro-Rata", metric: "Claim anytime", accent: "No lockup after accrual" },
   },
   {
-    n: "05",
+    key: "delinquency",
+    icon: ShieldAlert,
     title: "Delinquency Guardrails",
     sub: "Protocol-enforced protection",
     desc: "If a note passes its term unpaid, anyone can flag delinquency to step up the backer share by +30% while keeping 20% for seller operations.",
@@ -84,9 +89,10 @@ export function Roles() {
           {MECHANISMS.map((m, idx) => {
             const dimmed = active !== null && active !== idx;
             const isHovered = active === idx;
+            const Icon = m.icon;
             return (
               <Link
-                key={m.n}
+                key={m.key}
                 href={m.href}
                 onMouseEnter={() => setActive(idx)}
                 className={
@@ -94,8 +100,17 @@ export function Roles() {
                   (dimmed ? "opacity-30" : "opacity-100")
                 }
               >
-                <div className="flex items-baseline gap-4 md:col-span-5">
-                  <span className="mono text-[12px] font-medium text-[var(--muted)]">{m.n}</span>
+                <div className="flex items-start gap-4 md:col-span-5">
+                  <span
+                    className={
+                      "mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors duration-200 " +
+                      (isHovered
+                        ? "border-[#0d0e0d] bg-[#0d0e0d] text-[#d5f518]"
+                        : "border-[var(--hair)] bg-[var(--surface)] text-[var(--emerald-text)]")
+                    }
+                  >
+                    <Icon size={18} />
+                  </span>
                   <div>
                     <h3 className="text-[24px] font-bold tracking-[-0.03em] text-[var(--ink)] md:text-[32px]">
                       {m.title}

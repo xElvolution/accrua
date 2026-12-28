@@ -30,8 +30,8 @@ export function AppNav() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--hair)] bg-[var(--surface)]/95 backdrop-blur-md">
-      <div className="wrap flex h-16 items-center justify-between gap-4">
+    <header className="sticky top-0 z-40 overflow-x-clip border-b border-[var(--hair)] bg-[var(--surface)]/95 backdrop-blur-md">
+      <div className="wrap flex h-16 items-center justify-between gap-2 sm:gap-4">
         <div className="flex items-center gap-3">
           <Link href="/" className="group flex items-center gap-2.5" title="Back to Accrua overview">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0f1110] transition-transform duration-200 group-hover:scale-105">
@@ -87,13 +87,14 @@ export function AppNav() {
             type="button"
             onClick={wallet.address ? wallet.disconnect : wallet.connect}
             disabled={wallet.connecting}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0f1110] px-3.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#1e2421] disabled:opacity-60"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0f1110] px-2.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#1e2421] disabled:opacity-60 sm:px-3.5 sm:text-[12.5px]"
             title={wallet.address ? "Click to disconnect Freighter" : "Connect Freighter wallet"}
           >
-            <Wallet size={13.5} className="text-[#d5f518]" />
-            <span className={wallet.address ? "mono" : ""}>
-              {wallet.address ? short(wallet.address, 4, 4) : wallet.connecting ? "Connecting..." : "Connect Wallet"}
+            <Wallet size={13.5} className="shrink-0 text-[#d5f518]" />
+            <span className={wallet.address ? "mono" : "whitespace-nowrap"}>
+              {wallet.address ? short(wallet.address, 4, 4) : wallet.connecting ? "Connecting..." : "Connect"}
             </span>
+            {!wallet.address && !wallet.connecting && <span className="hidden sm:inline">Wallet</span>}
           </button>
 
           <button

@@ -93,6 +93,13 @@ export function VaultsView() {
 
   const vault = data?.vaults[0];
   const allNotes = vault?.notes ?? [];
+  const openFundingOffer = useMemo(() => {
+    for (const v of data?.vaults ?? []) {
+      const f = v.notes.find((n) => n.status === "Funding");
+      if (f) return { vault: v, note: f };
+    }
+    return null;
+  }, [data]);
 
   const filteredNotes = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -316,8 +323,30 @@ export function VaultsView() {
           )}
         </AnimatePresence>
 
+        {openFundingOffer && (
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#10b981]/35 bg-[#ecfdf5] px-5 py-4 text-[#065f46]">
+            <div className="flex flex-wrap items-center gap-3 text-[13.5px]">
+              <span className="live-dot" />
+              <span>
+                <strong>Open Funding Round Live:</strong> Vault{" "}
+                <span className="mono font-semibold">{short(openFundingOffer.vault.id, 5, 4)}</span> Note #
+                {openFundingOffer.note.id} &mdash;{" "}
+                <strong>{"$" + usdc(openFundingOffer.note.raised, 0)}</strong> /{" "}
+                <strong>{"$" + usdc(openFundingOffer.note.raiseTarget, 0)} USDC</strong> raised (
+                {openFundingOffer.note.stageCount} staged escrow tranches)
+              </span>
+            </div>
+            <Link
+              href="/app/notes"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#07382b] px-4 py-2 text-[12.5px] font-semibold text-[#d5f518] transition-colors hover:bg-[#0f1110]"
+            >
+              Fund or Issue Note <ArrowUpRight size={14} />
+            </Link>
+          </div>
+        )}
+
         <div className="grid gap-6 lg:grid-cols-12">
-          <div className="space-y-6 lg:col-span-7">
+          <div className="min-w-0 space-y-6 lg:col-span-7">
             <RevenueSplitChart
               notes={allNotes}
               activity={data?.activity ?? []}
@@ -547,7 +576,7 @@ export function VaultsView() {
             </div>
           </div>
 
-          <div className="space-y-5 lg:col-span-5">
+          <div className="min-w-0 space-y-5 lg:col-span-5">
             <div className="rounded-2xl border border-[var(--hair)] bg-[var(--surface)] p-5 shadow-[0_2px_12px_rgba(10,18,14,0.03)]">
               <div className="flex items-center justify-between">
                 <h2 className="text-[16px] font-bold tracking-tight text-[var(--ink)]">Recent Payments</h2>

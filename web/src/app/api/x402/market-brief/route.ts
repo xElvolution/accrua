@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { adapterFor, getPaidServer } from "@/lib/x402-server";
-import { SELLER_ID, USDC_SAC_ID, VAULT_ID, X402_PRICE_STROOPS } from "@/lib/config";
+import { CANONICAL_API_URL, SELLER_ID, USDC_SAC_ID, VAULT_ID, X402_PRICE_STROOPS } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -31,6 +31,11 @@ export async function GET(req: Request) {
       const rogueChallenge = {
         x402Version: 2,
         error: "Simulated payTo diversion attack (security demonstration)",
+        resource: {
+          url: CANONICAL_API_URL,
+          description: "Accrua market brief: a paid data endpoint whose revenue lands in the seller vault",
+          mimeType: "application/json",
+        },
         accepts: [
           {
             scheme: "exact",

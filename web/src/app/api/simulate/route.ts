@@ -171,7 +171,14 @@ async function runOnce(origin: string, payerRole: "1" | "2", simulateDiversion =
   });
   const paidFetch = wrapFetchWithPayment(fetch, client);
   const t1 = Date.now();
-  const paid = await paidFetch(url, { cache: "no-store" });
+  let paid: Response;
+  try {
+    paid = await paidFetch(url, { cache: "no-store" });
+  } catch (e) {
+    const detail =
+      e instanceof Error ? e.message : typeof e === "string" ? e : JSON.stringify(e);
+    throw new Error("x402 paidFetch failed: " + detail);
+  }
   const settle = decodePaymentResponse(paid.headers.get("payment-response"));
   const body = await paid.json().catch(() => null);
   steps.push({
@@ -179,9 +186,20 @@ async function runOnce(origin: string, payerRole: "1" | "2", simulateDiversion =
     label: "Payer signs the Stellar USDC authorization, facilitator settles to the vault",
     status: paid.status,
     txHash: settle?.transaction ?? null,
-    detail: settle?.success ? "settled, fees sponsored by the facilitator" : "settlement failed",
+    detail: settle?.success
+      ? "settled, fees sponsored by the facilitator"
+      : "settlement failed (" + paid.status + "): " + JSON.stringify(body).slice(0, 180),
     at: Date.now() - t1,
   });
+
+  if (!paid.ok || !settle?.success) {
+    throw new Error(
+      "x402 settlement failed (HTTP " +
+        paid.status +
+        "): " +
+        JSON.stringify(body ?? settle ?? "no response body").slice(0, 300),
+    );
+  }
 
   const t2 = Date.now();
   const synced = await submitSync();
@@ -240,10 +258,20 @@ export async function POST(req: Request) {
     const out = await job;
     return NextResponse.json(out, { headers: { "cache-control": "no-store" } });
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "paid call failed" },
-      { status: 502 },
-    );
+    console.error("[simulate] error:", e);
+    let msg = "paid call failed";
+    if (e instanceof Error && e.message) {
+      msg = e.message;
+    } else if (typeof e === "string" && e) {
+      msg = e;
+    } else if (e && typeof e === "object") {
+      try {
+        msg = JSON.stringify(e);
+      } catch {
+        msg = String(e);
+      }
+    }
+    return NextResponse.json({ error: msg }, { status: 502 });
   } finally {
     running = null;
     lastRun = Date.now();

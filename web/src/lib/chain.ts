@@ -284,7 +284,10 @@ function pickActor(topics: (string | null)[], d: Record<string, unknown>): strin
   for (const k of ["payer", "backer", "seller", "from"]) {
     if (typeof d[k] === "string") return d[k] as string;
   }
-  void topics;
+  for (let i = 1; i < topics.length; i++) {
+    const t = topics[i];
+    if (typeof t === "string" && (t.startsWith("G") || t.startsWith("C"))) return t;
+  }
   return null;
 }
 

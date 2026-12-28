@@ -54,6 +54,11 @@ export interface NoteView {
   secondsSinceLastPayment: number;
   termEndsAt: number;
   progressBps: number;
+  stageCount: number;
+  stagesReleased: number;
+  principalReleased: string;
+  principalLocked: string;
+  principalReturned: string;
 }
 
 export interface VaultView {

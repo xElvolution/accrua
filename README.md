@@ -9,6 +9,7 @@
 
 Pay-per-call AI and data APIs raise non-dilutive USDC working capital against future `HTTP 402` (`x402`) revenue. Every customer or AI-agent API payment routes through a non-custodial Soroban Revenue Vault and splits atomically (`80%` builder / `20%` backers) until a fixed repayment cap (`1.10x-1.30x`) is reached, protected by **milestone-staged principal tranches**, an **on-chain SHA-256 endpoint lock**, and a **drop-in `@accrua/x402` AI-agent Routing Guard**.
 
+- **Judge & Testnet Testing Guide (90 Seconds):** [JUDGE_GUIDE.md](JUDGE_GUIDE.md)
 - **Live Web App (HTTPS):** [https://accrua.ovlelab.com](https://accrua.ovlelab.com)
 - **Live Vault Overview & Safeguards:** [https://accrua.ovlelab.com/app/vaults](https://accrua.ovlelab.com/app/vaults)
 - **Live x402 Pay API & Diversion Guard:** [https://accrua.ovlelab.com/app/simulator](https://accrua.ovlelab.com/app/simulator)

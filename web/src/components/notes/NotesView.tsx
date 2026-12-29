@@ -101,7 +101,7 @@ export function NotesView() {
 
   useEffect(() => {
     loadAccount();
-  }, [loadAccount]);
+  }, [loadAccount, wallet.setupStep, wallet.modalOpen]);
 
   const remaining = selectedFunding
     ? Math.max(0, Number(selectedFunding.note.raiseTarget) - Number(selectedFunding.note.raised))

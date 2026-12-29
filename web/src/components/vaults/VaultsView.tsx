@@ -67,7 +67,7 @@ export function VaultsView() {
     return () => {
       alive = false;
     };
-  }, [wallet.address]);
+  }, [wallet.address, wallet.setupStep, wallet.modalOpen]);
 
   const loadSafeguards = useCallback(async (simulateDiversion = false) => {
     setSafeguardsBusy(true);

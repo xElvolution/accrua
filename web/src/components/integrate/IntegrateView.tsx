@@ -74,9 +74,8 @@ export function IntegrateView() {
   const [commitBusy, setCommitBusy] = useState(false);
   const [commitMsg, setCommitMsg] = useState<{ kind: "ok" | "err"; text: string; hash?: string } | null>(null);
 
-  useEffect(() => {
-    if (myVault?.id) setVaultId(myVault.id);
-  }, [myVault?.id]);
+  // Keep default vaultId aligned with the Primary x402 vault so the initial live
+  // audit matches the displayed input; users with their own vault can click "Use My Vault".
 
   useEffect(() => {
     let alive = true;
@@ -298,9 +297,20 @@ node examples/ai-agent-demo.mjs`,
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="sm:col-span-2">
-                  <label className="mono block text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
-                    Soroban Vault Contract ID (C...)
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="mono block text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
+                      Soroban Vault Contract ID (C...)
+                    </label>
+                    {myVault && vaultId !== myVault.id && (
+                      <button
+                        type="button"
+                        onClick={() => setVaultId(myVault.id)}
+                        className="mono text-[11px] font-semibold text-[#116b45] hover:underline"
+                      >
+                        Use My Vault ({short(myVault.id, 4, 4)})
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="text"
                     value={vaultId}

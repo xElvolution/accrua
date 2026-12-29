@@ -345,7 +345,7 @@ export function FlowCord() {
                     Live Testnet Proof
                   </p>
                   <p className="tnum mt-1 text-[30px] font-bold tracking-tight text-white">
-                    {vault ? "$" + usdc(vault.stats.lifetimeRevenue) : "$6,188.00"}
+                    {vault ? "$" + usdc(vault.stats.lifetimeRevenue) : "Syncing..."}
                   </p>
                   <p className="text-[12.5px] text-[#b8ebd0]">USDC routed through Soroban vault</p>
 

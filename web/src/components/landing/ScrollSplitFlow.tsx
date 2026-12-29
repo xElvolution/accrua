@@ -81,7 +81,7 @@ export function ScrollSplitFlow() {
   const ActiveIcon = active.icon;
 
   return (
-    <section id="split-flow" ref={containerRef} className="py-20 md:py-28">
+    <section id="split-flow" ref={containerRef} className="overflow-x-clip py-20 md:py-28">
       <div className="wrap">
         <motion.div
           initial={{ opacity: 0, y: 24 }}
@@ -102,8 +102,8 @@ export function ScrollSplitFlow() {
         </motion.div>
 
         <div className="mt-12 grid gap-8 lg:grid-cols-12 lg:items-start">
-          {/* Left: Scroll-driven 4-step rail */}
-          <div className="relative pl-6 lg:col-span-6">
+          {/* Left: Scroll-driven rail */}
+          <div className="relative min-w-0 pl-5 sm:pl-6 lg:col-span-6">
             <div className="absolute bottom-4 left-2 top-4 w-[2px] rounded-full bg-[var(--hair)]" />
             <motion.div
               style={{ scaleY: smoothProgress }}
@@ -125,7 +125,7 @@ export function ScrollSplitFlow() {
                     viewport={{ once: true, amount: 0.2 }}
                     transition={{ duration: 0.5, delay: idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
                     className={
-                      "group relative block w-full rounded-2xl border p-5 text-left transition-all duration-300 " +
+                      "group relative block w-full min-w-0 overflow-hidden rounded-2xl border p-4 text-left transition-all duration-300 sm:p-5 " +
                       (isActive
                         ? "border-[#10b981]/50 bg-[var(--surface)] shadow-[0_14px_38px_rgba(16,185,129,0.10)]"
                         : "border-[var(--hair)] bg-[var(--surface)]/70 hover:border-[var(--muted)] hover:bg-[var(--surface)]")
@@ -133,7 +133,7 @@ export function ScrollSplitFlow() {
                   >
                     <span
                       className={
-                        "absolute -left-[22px] top-6 h-3 w-3 rounded-full border-2 transition-colors duration-300 " +
+                        "absolute -left-[18px] top-6 h-3 w-3 rounded-full border-2 transition-colors duration-300 sm:-left-[22px] " +
                         (isActive
                           ? "border-[#10b981] bg-[#d5f518]"
                           : isDone
@@ -142,11 +142,11 @@ export function ScrollSplitFlow() {
                       }
                     />
 
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
                         <span
                           className={
-                            "flex h-8 w-8 items-center justify-center rounded-xl transition-colors " +
+                            "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-colors " +
                             (isActive
                               ? "bg-[#10b981]/15 text-[#10b981]"
                               : "bg-[var(--surface-soft)] text-[var(--grey)]")
@@ -154,13 +154,13 @@ export function ScrollSplitFlow() {
                         >
                           <Icon size={15} />
                         </span>
-                        <span className="mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--emerald-text)]">
+                        <span className="mono truncate text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--emerald-text)] sm:text-[11px] sm:tracking-[0.14em]">
                           {s.tag}
                         </span>
                       </div>
                       <span
                         className={
-                          "mono rounded-full px-2.5 py-1 text-[11.5px] font-semibold " +
+                          "mono shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold sm:text-[11.5px] " +
                           (isActive
                             ? "bg-[#0f1110] text-[#d5f518]"
                             : "bg-[var(--surface-soft)] text-[var(--ink)]")
@@ -170,7 +170,7 @@ export function ScrollSplitFlow() {
                       </span>
                     </div>
 
-                    <h3 className="mt-3 text-[18px] font-bold tracking-tight text-[var(--ink)]">
+                    <h3 className="mt-3 break-words text-[17px] font-bold tracking-tight text-[var(--ink)] sm:text-[18px]">
                       {s.title}
                     </h3>
                     <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--grey)]">
@@ -183,45 +183,44 @@ export function ScrollSplitFlow() {
           </div>
 
           {/* Right: Sticky live split visualization */}
-          <div className="lg:sticky lg:top-28 lg:col-span-6">
-            <div className="relative overflow-hidden rounded-[28px] border border-[#10b981]/25 bg-[#0f1110] p-6 text-white shadow-[0_24px_70px_rgba(7,56,43,0.22)] md:p-7">
+          <div className="min-w-0 lg:sticky lg:top-28 lg:col-span-6">
+            <div className="relative overflow-hidden rounded-[24px] border border-[#10b981]/25 bg-[#0f1110] p-4 text-white shadow-[0_24px_70px_rgba(7,56,43,0.22)] sm:rounded-[28px] sm:p-6 md:p-7">
               <div className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-[#10b981]/15 blur-[80px]" />
 
-              <div className="relative z-10 flex items-center justify-between gap-3 border-b border-white/10 pb-4">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#10b981]/20 text-[#d5f518]">
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 border-b border-white/10 pb-4">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#10b981]/20 text-[#d5f518]">
                     <ActiveIcon size={17} />
                   </span>
-                  <div>
-                    <p className="mono text-[10.5px] uppercase tracking-[0.15em] text-[#6ee7b7]">
-                      Stage {active.num} of 4
+                  <div className="min-w-0">
+                    <p className="mono truncate text-[10px] uppercase tracking-[0.13em] text-[#6ee7b7] sm:text-[10.5px]">
+                      {active.tag}
                     </p>
-                    <p className="text-[15px] font-bold text-white">{active.title}</p>
+                    <p className="truncate text-[14.5px] font-bold text-white sm:text-[15px]">{active.title}</p>
                   </div>
                 </div>
-                <span className="mono inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1 text-[11px] text-[#d5f518]">
+                <span className="mono inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-1 text-[10.5px] text-[#d5f518] sm:px-3 sm:text-[11px]">
                   <span className="live-dot" /> Live Split
                 </span>
               </div>
 
               {/* Animated Visual Pipeline */}
-              <div className="relative z-10 mt-6 space-y-4">
+              <div className="relative z-10 mt-5 space-y-3.5 sm:mt-6 sm:space-y-4">
                 {/* Incoming Payment Node */}
                 <motion.div
                   animate={{
                     borderColor: activeIdx === 0 ? "rgba(213,245,24,0.6)" : "rgba(255,255,255,0.1)",
-                    scale: activeIdx === 0 ? 1.015 : 1,
                   }}
                   transition={{ duration: 0.3 }}
-                  className="flex items-center justify-between rounded-2xl border bg-white/[0.04] px-4 py-3.5"
+                  className="flex items-center justify-between gap-3 rounded-2xl border bg-white/[0.04] px-3.5 py-3 sm:px-4 sm:py-3.5"
                 >
-                  <div>
-                    <p className="mono text-[10.5px] uppercase tracking-[0.12em] text-[#9aa49e]">
+                  <div className="min-w-0">
+                    <p className="mono text-[10px] uppercase tracking-[0.1em] text-[#9aa49e] sm:text-[10.5px]">
                       Incoming API Settlement
                     </p>
-                    <p className="mt-0.5 text-[14px] font-semibold text-white">x402 Customer Payment</p>
+                    <p className="mt-0.5 truncate text-[13.5px] font-semibold text-white sm:text-[14px]">x402 Customer Payment</p>
                   </div>
-                  <span className="tnum text-[22px] font-bold text-white">$100.00</span>
+                  <span className="tnum shrink-0 text-[19px] font-bold text-white sm:text-[22px]">$100.00</span>
                 </motion.div>
 
                 <div className="flex justify-center">
@@ -238,16 +237,15 @@ export function ScrollSplitFlow() {
                 <motion.div
                   animate={{
                     borderColor: activeIdx === 1 ? "rgba(16,185,129,0.75)" : "rgba(255,255,255,0.12)",
-                    scale: activeIdx === 1 ? 1.015 : 1,
                   }}
                   transition={{ duration: 0.3 }}
-                  className="rounded-2xl border bg-[#121a16] px-4 py-3.5"
+                  className="rounded-2xl border bg-[#121a16] px-3.5 py-3 sm:px-4 sm:py-3.5"
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="mono text-[11px] font-semibold text-[#6ee7b7]">
                       RevenueVault.settle()
                     </span>
-                    <span className="mono text-[11px] text-[#9aa49e]">{active.vaultState}</span>
+                    <span className="mono text-[10.5px] text-[#9aa49e] sm:text-[11px]">{active.vaultState}</span>
                   </div>
                   <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/10">
                     <motion.div
@@ -259,41 +257,39 @@ export function ScrollSplitFlow() {
                 </motion.div>
 
                 {/* Split Output Cards */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                   <motion.div
                     animate={{
                       borderColor: activeIdx >= 2 ? "rgba(16,185,129,0.65)" : "rgba(255,255,255,0.1)",
-                      scale: activeIdx === 2 ? 1.02 : 1,
                     }}
                     transition={{ duration: 0.3 }}
-                    className="rounded-2xl border bg-white/[0.04] p-4"
+                    className="min-w-0 rounded-2xl border bg-white/[0.04] p-3 sm:p-4"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="mono text-[10.5px] uppercase tracking-[0.12em] text-[#9aa49e]">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="mono truncate text-[10px] uppercase tracking-[0.1em] text-[#9aa49e] sm:text-[10.5px]">
                         Builder (80%)
                       </span>
-                      {activeIdx >= 2 && <CheckCircle2 size={14} className="text-[#10b981]" />}
+                      {activeIdx >= 2 && <CheckCircle2 size={13} className="shrink-0 text-[#10b981]" />}
                     </div>
-                    <p className="tnum mt-2 text-[24px] font-bold text-white">+{active.sellerAmt}</p>
-                    <p className="mt-1 text-[11.5px] text-[#8b9890]">Instant operating USDC</p>
+                    <p className="tnum mt-2 text-[20px] font-bold text-white sm:text-[24px]">+{active.sellerAmt}</p>
+                    <p className="mt-1 text-[11px] text-[#8b9890] sm:text-[11.5px]">Instant operating USDC</p>
                   </motion.div>
 
                   <motion.div
                     animate={{
                       borderColor: activeIdx >= 3 ? "rgba(213,245,24,0.65)" : "rgba(255,255,255,0.1)",
-                      scale: activeIdx === 3 ? 1.02 : 1,
                     }}
                     transition={{ duration: 0.3 }}
-                    className="rounded-2xl border bg-white/[0.04] p-4"
+                    className="min-w-0 rounded-2xl border bg-white/[0.04] p-3 sm:p-4"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="mono text-[10.5px] uppercase tracking-[0.12em] text-[#9aa49e]">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="mono truncate text-[10px] uppercase tracking-[0.1em] text-[#9aa49e] sm:text-[10.5px]">
                         Backers (20%)
                       </span>
-                      {activeIdx >= 3 && <CheckCircle2 size={14} className="text-[#d5f518]" />}
+                      {activeIdx >= 3 && <CheckCircle2 size={13} className="shrink-0 text-[#d5f518]" />}
                     </div>
-                    <p className="tnum mt-2 text-[24px] font-bold text-[#d5f518]">+{active.backerAmt}</p>
-                    <p className="mt-1 text-[11.5px] text-[#8b9890]">Claimable until cap</p>
+                    <p className="tnum mt-2 text-[20px] font-bold text-[#d5f518] sm:text-[24px]">+{active.backerAmt}</p>
+                    <p className="mt-1 text-[11px] text-[#8b9890] sm:text-[11.5px]">Claimable until cap</p>
                   </motion.div>
                 </div>
 
@@ -305,7 +301,7 @@ export function ScrollSplitFlow() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.22 }}
-                    className="mono truncate rounded-xl border border-white/10 bg-black/45 px-3.5 py-2.5 text-[11.5px] text-[#a7f3d0]"
+                    className="mono break-all rounded-xl border border-white/10 bg-black/45 px-3 py-2.5 text-[11px] text-[#a7f3d0] sm:truncate sm:px-3.5 sm:text-[11.5px]"
                   >
                     $ {active.code}
                   </motion.div>

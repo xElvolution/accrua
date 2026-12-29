@@ -275,7 +275,7 @@ node examples/ai-agent-demo.mjs`,
         <div className="min-w-0 space-y-6 lg:col-span-6">
           <div className="soft-card p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="eyebrow">Step 1 · Configure Endpoint & Vault</span>
+              <span className="eyebrow">Configure Endpoint &amp; Vault</span>
               <a
                 href={contractUrl(vaultId)}
                 target="_blank"

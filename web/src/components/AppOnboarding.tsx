@@ -118,7 +118,7 @@ export function AppOnboarding() {
                     transition={{ duration: 0.24 }}
                   >
                     <span className="mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--emerald-text)]">
-                      Step 1 of 3
+                      Upfront Capital
                     </span>
                     <h2 className="mt-2 text-[26px] font-bold leading-[1.12] tracking-[-0.03em] text-[var(--ink)] sm:text-[30px]">
                       Get paid upfront for your product&apos;s future sales.
@@ -159,7 +159,7 @@ export function AppOnboarding() {
                     transition={{ duration: 0.24 }}
                   >
                     <span className="mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--emerald-text)]">
-                      Step 2 of 3
+                      Automatic Split
                     </span>
                     <h2 className="mt-2 text-[26px] font-bold leading-[1.12] tracking-[-0.03em] text-[var(--ink)] sm:text-[30px]">
                       Every sale splits automatically.
@@ -209,7 +209,7 @@ export function AppOnboarding() {
                     transition={{ duration: 0.24 }}
                   >
                     <span className="mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--emerald-text)]">
-                      Step 3 of 3
+                      Workspace Setup
                     </span>
                     <h2 className="mt-2 text-[26px] font-bold leading-[1.12] tracking-[-0.03em] text-[var(--ink)] sm:text-[30px]">
                       Choose your workspace role.
@@ -340,7 +340,7 @@ export function AppOnboarding() {
                   <ArrowLeft size={15} /> Back
                 </button>
               ) : (
-                <span className="mono text-[11.5px] text-[var(--muted)]">1 / 3</span>
+                <span className="mono text-[11.5px] text-[var(--muted)]">Quick Tour</span>
               )}
 
               {step < 2 ? (

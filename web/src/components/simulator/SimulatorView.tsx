@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, ArrowUpRight, Check, Copy, Loader2, Play, ShieldAlert, ShieldCheck, Terminal, Wallet } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Coins, Copy, FileCode2, GitBranch, Globe, Loader2, Play, ShieldAlert, ShieldCheck, Terminal, Wallet } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { PageHead } from "../PageHead";
 import { StatusPill } from "../StatusPill";
@@ -29,11 +29,11 @@ interface SimResult {
 type Phase = "idle" | "request" | "paying" | "routing" | "done" | "blocked" | "error";
 
 const STAGES = [
-  { key: "request", n: "1", t: "Request", d: "GET /api/x402/market-brief without payment header" },
-  { key: "402", n: "2", t: "HTTP 402", d: "Gateway replies Payment Required with USDC price and payTo" },
-  { key: "guard", n: "3", t: "Routing Guard", d: "Client verifies payTo matches committed Soroban Vault before signing" },
-  { key: "paying", n: "4", t: "Stellar USDC", d: "Payer authorizes USDC, facilitator settles on Testnet" },
-  { key: "routing", n: "5", t: "Vault Split", d: "Soroban sync() splits take rate to backers and rest to seller" },
+  { key: "request", icon: Globe, t: "Request", d: "GET /api/x402/market-brief without payment header" },
+  { key: "402", icon: FileCode2, t: "HTTP 402", d: "Gateway replies Payment Required with USDC price and payTo" },
+  { key: "guard", icon: ShieldCheck, t: "Routing Guard", d: "Client verifies payTo matches committed Soroban Vault before signing" },
+  { key: "paying", icon: Coins, t: "Stellar USDC", d: "Payer authorizes USDC, facilitator settles on Testnet" },
+  { key: "routing", icon: GitBranch, t: "Vault Split", d: "Soroban sync() splits take rate to backers and rest to seller" },
 ];
 
 function stageState(stage: string, phase: Phase, result: SimResult | null) {
@@ -312,10 +312,11 @@ export function SimulatorView() {
             </div>
           </div>
 
-          {/* 5-Stage Pipeline */}
+          {/* Settlement Pipeline */}
           <div className="mt-6 space-y-2.5 sm:mt-8 sm:space-y-3">
             {STAGES.map((s) => {
               const st = stageState(s.key, phase, result);
+              const StageIcon = s.icon;
               return (
                 <div
                   key={s.key}
@@ -343,7 +344,7 @@ export function SimulatorView() {
                               : "bg-white/10 text-[#8b9890]")
                       }
                     >
-                      {st === "done" ? <Check size={14} /> : st === "blocked" ? <ShieldAlert size={14} /> : s.n}
+                      {st === "done" ? <Check size={14} /> : st === "blocked" ? <ShieldAlert size={14} /> : <StageIcon size={14} />}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="text-[14px] font-semibold text-white sm:text-[14.5px]">{s.t}</p>

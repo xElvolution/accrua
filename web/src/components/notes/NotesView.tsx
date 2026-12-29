@@ -192,7 +192,12 @@ export function NotesView() {
       setSelectedFundingKey(`${j.vault}:${j.noteId}`);
       setMsg({
         kind: "ok",
-        text: `Note #${j.noteId} opened live on Stellar Testnet (vault ${short(j.vault, 6, 4)}). Switch to Fund Note to back it now.`,
+        text:
+          `Note #${j.noteId} opened live on Stellar Testnet (vault ${short(j.vault, 6, 4)})` +
+          (j.replacedNoteId
+            ? ` after replacing unfunded $0 sandbox Note #${j.replacedNoteId}.`
+            : ".") +
+          " Switch to Fund Note to back it now.",
         hash: j.hash,
       });
       await refresh();
@@ -407,7 +412,7 @@ export function NotesView() {
             ) : (
               <div className="mt-4">
                 <p className="text-[14px] leading-relaxed text-[#a6b4ac]">
-                  Connect Freighter on Stellar Testnet to sign with your own wallet, or use the one-click Testnet sandbox buttons on the right.
+                  Connect Freighter on Stellar Testnet to sign with your own wallet, or use the one-click Testnet sandbox actions in the Fund &amp; Issue panel.
                 </p>
                 <button
                   type="button"
@@ -432,9 +437,9 @@ export function NotesView() {
                 </span>
               )}
             </div>
-            <ol className="mt-4 space-y-3.5 text-[13.5px] text-[var(--grey)]">
-              <li className="flex gap-3">
-                <span className="mono text-[12px] font-semibold text-[var(--muted)]">1.</span>
+            <ul className="mt-4 space-y-3.5 text-[13.5px] text-[var(--grey)]">
+              <li className="flex items-start gap-3">
+                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#10b981]" />
                 <span>
                   Install{" "}
                   <a href="https://www.freighter.app" target="_blank" rel="noreferrer" className="font-semibold text-[var(--ink)] underline underline-offset-4">
@@ -443,8 +448,8 @@ export function NotesView() {
                   and switch network to Testnet.
                 </span>
               </li>
-              <li className="flex gap-3">
-                <span className="mono text-[12px] font-semibold text-[var(--muted)]">2.</span>
+              <li className="flex items-start gap-3">
+                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#10b981]" />
                 <span>
                   Fund XLM for gas via Friendbot.{" "}
                   {wallet.address && (
@@ -459,8 +464,8 @@ export function NotesView() {
                   )}
                 </span>
               </li>
-              <li className="flex gap-3">
-                <span className="mono text-[12px] font-semibold text-[var(--muted)]">3.</span>
+              <li className="flex items-start gap-3">
+                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#10b981]" />
                 <span>
                   Add Test USDC trustline.{" "}
                   {wallet.address && acct && !acct.trustline && (
@@ -480,8 +485,8 @@ export function NotesView() {
                   )}
                 </span>
               </li>
-              <li className="flex gap-3">
-                <span className="mono text-[12px] font-semibold text-[var(--muted)]">4.</span>
+              <li className="flex items-start gap-3">
+                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#10b981]" />
                 <span>
                   Get Test USDC to back notes.{" "}
                   {wallet.address && acct?.trustline && Number(acct.usdc) < 100 && (
@@ -501,7 +506,7 @@ export function NotesView() {
                   )}
                 </span>
               </li>
-            </ol>
+            </ul>
           </div>
         </div>
 
@@ -794,6 +799,9 @@ export function NotesView() {
                       </button>
                     )}
                   </div>
+                  <p className="text-[12px] text-[var(--muted)]">
+                    Demo Seller uses the shared Testnet sandbox vault (if an unfunded $0 demo note is open, it cancels and replaces it transparently; once backed, it deploys a fresh sandbox vault).
+                  </p>
                 </motion.div>
               ) : (
                 <motion.div

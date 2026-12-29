@@ -145,6 +145,7 @@ async function handleIssue(body: {
   let sellerKp: Keypair | null = null;
   let targetVault: string | null = null;
   let deployHash: string | null = null;
+  let replacedNoteId: number | null = null;
 
   if (sandboxSecret) {
     const kp = Keypair.fromSecret(sandboxSecret);
@@ -159,6 +160,7 @@ async function handleIssue(body: {
           targetVault = vid;
         } else if (active.status === "Funding" && active.raised === "0") {
           await signAndSendContract(kp, vid, "cancel_note", { note_id: active.id });
+          replacedNoteId = active.id;
           sellerKp = kp;
           targetVault = vid;
         }
@@ -209,6 +211,7 @@ async function handleIssue(body: {
     noteId: Number(opened.result),
     hash: opened.hash,
     deployHash,
+    replacedNoteId,
   };
 }
 

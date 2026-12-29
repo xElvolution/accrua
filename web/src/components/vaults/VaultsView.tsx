@@ -330,7 +330,7 @@ export function VaultsView() {
               <span>
                 <strong>Open Funding Round Live:</strong> Vault{" "}
                 <span className="mono font-semibold">{short(openFundingOffer.vault.id, 5, 4)}</span> Note #
-                {openFundingOffer.note.id} &mdash;{" "}
+                {openFundingOffer.note.id}:{" "}
                 <strong>{"$" + usdc(openFundingOffer.note.raised, 0)}</strong> /{" "}
                 <strong>{"$" + usdc(openFundingOffer.note.raiseTarget, 0)} USDC</strong> raised (
                 {openFundingOffer.note.stageCount} staged escrow tranches)

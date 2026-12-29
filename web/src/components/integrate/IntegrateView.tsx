@@ -144,13 +144,10 @@ export function IntegrateView() {
 
   async function commitOnChain() {
     setCommitMsg(null);
-    let addr = wallet.address;
+    const addr = wallet.address;
     if (!addr) {
-      addr = await wallet.connect();
-      if (!addr) {
-        setCommitMsg({ kind: "err", text: "Connect your Freighter wallet first." });
-        return;
-      }
+      wallet.openModal();
+      return;
     }
     setCommitBusy(true);
     try {

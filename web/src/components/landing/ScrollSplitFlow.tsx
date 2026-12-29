@@ -15,20 +15,20 @@ const STEPS = [
     backerAmt: "$0.00",
     vaultState: "Incoming 100.00 USDC",
     progress: 25,
-    code: "HTTP/1.1 402 Payment Required -> X-PAYMENT: 100.00 USDC",
+    code: "GET /api/x402/market-brief -> 402 Payment Required (payTo: CB7UF7...YO3S)",
   },
   {
     num: 2,
     tag: "SOROBAN SMART CONTRACT",
     title: "Soroban Vault Executes Atomic Split",
-    amount: "RevenueVault.settle()",
-    desc: "The deterministic Soroban contract verifies the USDC transfer and computes the exact 80/20 split in one ledger.",
+    amount: "vault.sync()",
+    desc: "The deterministic Soroban contract measures the exact USDC balance delta and splits the agreed 80/20 take rate in one ledger.",
     icon: Cpu,
     sellerAmt: "$80.00",
     backerAmt: "$20.00",
     vaultState: "Splitting 80% / 20% atomically",
     progress: 55,
-    code: "RevenueVault::settle(note_id: 3, usdc: 100_0000000)",
+    code: "vault.sync() // delta = usdc.balance(vault) - accounted_balance",
   },
   {
     num: 3,
@@ -41,7 +41,7 @@ const STEPS = [
     backerAmt: "$20.00",
     vaultState: "Seller credited +$80.00 USDC",
     progress: 80,
-    code: "transfer(vault -> seller_wallet, +80.00 USDC) // 5.1s",
+    code: "usdc.transfer(vault, seller, to_seller) // 5.1s Stellar finality",
   },
   {
     num: 4,
@@ -54,7 +54,7 @@ const STEPS = [
     backerAmt: "$20.00",
     vaultState: "Backers accrued +$20.00 USDC",
     progress: 100,
-    code: "accrue_pro_rata(note_id: 3, +20.00 USDC) // claimable",
+    code: "accrued_per_share += (to_backers * 1e12) / total_shares // O(1) claim",
   },
 ] as const;
 
@@ -243,7 +243,7 @@ export function ScrollSplitFlow() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="mono text-[11px] font-semibold text-[#6ee7b7]">
-                      RevenueVault.settle()
+                      vault.sync() · CB7UF7...YO3S
                     </span>
                     <span className="mono text-[10.5px] text-[#9aa49e] sm:text-[11px]">{active.vaultState}</span>
                   </div>

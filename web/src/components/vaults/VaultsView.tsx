@@ -9,17 +9,21 @@ import {
   ChevronDown,
   Coins,
   ExternalLink,
+  Layers,
   Loader2,
+  Plus,
   RefreshCw,
   Search,
   Send,
   ShieldAlert,
   ShieldCheck,
+  Wallet,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageHead } from "../PageHead";
 import { StatusPill } from "../StatusPill";
 import { useOverview } from "../useOverview";
+import { useWallet } from "../WalletProvider";
 import { AnimatedNumber } from "./AnimatedNumber";
 import { RevenueSplitChart } from "./RevenueSplitChart";
 import { accountUrl, contractUrl, short, txUrl, usdc, type SafeguardsReport } from "@/lib/types";
@@ -34,7 +38,10 @@ function fmtTime(iso: string) {
 
 export function VaultsView() {
   const { data, error, refresh } = useOverview(12000);
+  const wallet = useWallet();
   const [role, setRole] = useState<RoleMode>("builder");
+  const [selectedVaultId, setSelectedVaultId] = useState<string>("");
+  const [walletBal, setWalletBal] = useState<{ xlm: string; usdc: string; trustline: boolean } | null>(null);
   const [noteFilter, setNoteFilter] = useState<NoteFilter>("all");
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<"newest" | "cap">("newest");
@@ -44,6 +51,23 @@ export function VaultsView() {
   const [safeguardsBusy, setSafeguardsBusy] = useState(false);
   const [safeguardsOpen, setSafeguardsOpen] = useState(false);
   const [paying, setPaying] = useState(false);
+
+  useEffect(() => {
+    if (!wallet.address) {
+      setWalletBal(null);
+      return;
+    }
+    let alive = true;
+    fetch("/api/account?address=" + wallet.address, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (alive && j) setWalletBal({ xlm: j.xlm, usdc: j.usdc, trustline: j.trustline });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [wallet.address]);
 
   const loadSafeguards = useCallback(async (simulateDiversion = false) => {
     setSafeguardsBusy(true);
@@ -91,15 +115,28 @@ export function VaultsView() {
     }
   }
 
-  const vault = data?.vaults[0];
+  const vaults = useMemo(() => data?.vaults ?? [], [data]);
+  const primaryVault = vaults[0];
+  const myVault = useMemo(
+    () => (wallet.address ? vaults.find((v) => v.seller === wallet.address) ?? null : null),
+    [wallet.address, vaults],
+  );
+  const vault = useMemo(() => {
+    if (selectedVaultId) {
+      const found = vaults.find((v) => v.id === selectedVaultId);
+      if (found) return found;
+    }
+    return primaryVault;
+  }, [vaults, selectedVaultId, primaryVault]);
+  const isPrimaryVault = Boolean(vault && primaryVault && vault.id === primaryVault.id);
   const allNotes = vault?.notes ?? [];
   const openFundingOffer = useMemo(() => {
-    for (const v of data?.vaults ?? []) {
+    for (const v of vaults) {
       const f = v.notes.find((n) => n.status === "Funding");
       if (f) return { vault: v, note: f };
     }
     return null;
-  }, [data]);
+  }, [vaults]);
 
   const filteredNotes = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -116,7 +153,12 @@ export function VaultsView() {
       .sort((a, b) => (sortBy === "cap" ? Number(b.repayCap) - Number(a.repayCap) : b.id - a.id));
   }, [allNotes, noteFilter, query, sortBy]);
 
-  const recentPayments = (data?.activity ?? [])
+  const vaultActivity = useMemo(
+    () => (data?.activity ?? []).filter((a) => !vault || a.vault === vault.id),
+    [data, vault],
+  );
+
+  const recentPayments = vaultActivity
     .filter((a) => a.toBackers !== null || a.amount !== null)
     .slice(0, 6);
 
@@ -244,6 +286,77 @@ export function VaultsView() {
           </div>
         )}
 
+        {/* Vault Switcher & Connected Wallet Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--hair)] bg-[var(--surface)] px-4 py-3 shadow-[0_2px_12px_rgba(10,18,14,0.03)]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mono inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
+              <Layers size={13} className="text-[var(--emerald-text)]" /> Factory Vaults ({vaults.length || "..."})
+            </span>
+            {vaults.map((v, idx) => {
+              const active = vault?.id === v.id;
+              const isMine = Boolean(wallet.address && v.seller === wallet.address);
+              const hasFunding = v.notes.some((n) => n.status === "Funding");
+              const label = isMine
+                ? "My Vault"
+                : idx === 0
+                  ? "Primary x402"
+                  : hasFunding
+                    ? "Funding Open"
+                    : `Vault ${idx + 1}`;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => setSelectedVaultId(v.id)}
+                  className={
+                    "mono inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11.5px] font-semibold transition-colors " +
+                    (active
+                      ? "border-[#0f1110] bg-[#0f1110] text-[#d5f518]"
+                      : "border-[var(--hair)] bg-[var(--surface-soft)] text-[var(--grey)] hover:border-[var(--ink)] hover:text-[var(--ink)]")
+                  }
+                >
+                  {(isMine || hasFunding) && (
+                    <span className={"h-1.5 w-1.5 rounded-full " + (isMine ? "bg-[#d5f518]" : "bg-[#10b981]")} />
+                  )}
+                  <span>{label}</span>
+                  <span className="opacity-70">{short(v.id, 4, 4)}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {wallet.address ? (
+              <>
+                <button
+                  type="button"
+                  onClick={wallet.openModal}
+                  className="mono inline-flex items-center gap-1.5 rounded-full border border-[var(--hair)] bg-[var(--surface-soft)] px-3 py-1 text-[11.5px] font-semibold text-[var(--ink)] hover:border-[var(--ink)]"
+                >
+                  <Wallet size={12} className="text-[var(--emerald-text)]" />
+                  {walletBal ? `$${Number(walletBal.usdc).toFixed(2)} USDC` : short(wallet.address, 4, 4)}
+                </button>
+                {!myVault && (
+                  <Link
+                    href="/app/notes?tab=issue"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#07382b] px-3 py-1 text-[12px] font-semibold text-[#d5f518] transition-colors hover:bg-[#0f1110]"
+                  >
+                    <Plus size={12.5} /> Deploy My Vault
+                  </Link>
+                )}
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={wallet.openModal}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ink)] bg-[var(--surface)] px-3.5 py-1 text-[12px] font-semibold text-[var(--ink)] transition-colors hover:bg-[#0f1110] hover:text-[#d5f518]"
+              >
+                <Wallet size={12.5} /> Connect Wallet to Deploy or Back
+              </button>
+            )}
+          </div>
+        </div>
+
         <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
           {kpis.map((k, idx) => (
             <motion.div
@@ -349,7 +462,7 @@ export function VaultsView() {
           <div className="min-w-0 space-y-6 lg:col-span-7">
             <RevenueSplitChart
               notes={allNotes}
-              activity={data?.activity ?? []}
+              activity={vaultActivity}
               liveRevenue={lifetimeRevNum}
               liveToSeller={lifetimeSellerNum}
               liveToBackers={lifetimeBackersNum}
@@ -621,7 +734,9 @@ export function VaultsView() {
                 {!data && <p className="py-4 text-[13.5px] text-[var(--grey)]">Loading live payments...</p>}
                 {data && recentPayments.length === 0 && (
                   <p className="py-4 text-[13.5px] text-[var(--grey)]">
-                    Click &ldquo;Send $1.00 API Payment&rdquo; above to record a live settlement.
+                    {isPrimaryVault
+                      ? 'Click "Send $1.00 API Payment" above to record a live settlement.'
+                      : "No x402 revenue settlements on this vault yet. Connect an endpoint in SDK Studio or fund its open note."}
                   </p>
                 )}
               </div>
@@ -641,7 +756,7 @@ export function VaultsView() {
                     </h2>
                   </div>
                   <div className="flex items-center gap-2">
-                    {safeguards && (
+                    {isPrimaryVault && safeguards && (
                       <span
                         className={
                           "mono rounded-full px-2.5 py-0.5 text-[11.5px] font-bold " +
@@ -653,19 +768,22 @@ export function VaultsView() {
                         Grade {safeguards.grade} &middot; {safeguards.score}/100
                       </span>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => loadSafeguards(false)}
-                      disabled={safeguardsBusy}
-                      className="rounded-lg p-1.5 text-[var(--muted)] transition-colors hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]"
-                      aria-label="Re-run live safeguards audit"
-                    >
-                      <RefreshCw size={13} className={safeguardsBusy ? "animate-spin" : ""} />
-                    </button>
+                    {isPrimaryVault && (
+                      <button
+                        type="button"
+                        onClick={() => loadSafeguards(false)}
+                        disabled={safeguardsBusy}
+                        className="rounded-lg p-1.5 text-[var(--muted)] transition-colors hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]"
+                        aria-label="Re-run live safeguards audit"
+                      >
+                        <RefreshCw size={13} className={safeguardsBusy ? "animate-spin" : ""} />
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {safeguards ? (
+                {isPrimaryVault ? (
+                  safeguards ? (
                   <>
                     <div className="mt-3.5 grid grid-cols-2 gap-2.5 text-[12px]">
                       <div className="rounded-xl border border-[var(--hair)] bg-[var(--surface-soft)] p-3">
@@ -742,11 +860,23 @@ export function VaultsView() {
                   <p className="mt-3 text-[12.5px] text-[var(--grey)]">
                     Verifying live HTTP 402 payTo destination &amp; Horizon 1-hop payer provenance...
                   </p>
+                )) : (
+                  <div className="mt-3 space-y-2.5 text-[12.5px] text-[var(--grey)]">
+                    <p>
+                      Viewing Factory Vault <span className="mono font-semibold text-[var(--ink)]">{short(vault?.id, 6, 4)}</span>. Bind your HTTPS API endpoint and commit its SHA-256 on-chain to enable automatic x402 routing verification.
+                    </p>
+                    <Link
+                      href="/app/integrate"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#0f1110] px-3.5 py-1.5 text-[12px] font-semibold text-[#d5f518]"
+                    >
+                      Bind Endpoint in SDK Studio <ArrowUpRight size={12.5} />
+                    </Link>
+                  </div>
                 )}
               </div>
 
               <AnimatePresence initial={false}>
-                {safeguardsOpen && safeguards && (
+                {isPrimaryVault && safeguardsOpen && safeguards && (
                   <motion.div
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: "auto", opacity: 1 }}

@@ -3,7 +3,6 @@ import { ArrowUpRight } from "lucide-react";
 import { MotionConfig } from "motion/react";
 import { LandingNav } from "@/components/LandingNav";
 import { Footer } from "@/components/Footer";
-import { OpeningStage } from "@/components/landing/OpeningStage";
 import { ScrollProgress } from "@/components/landing/ScrollProgress";
 import { HeroEntrance, HeroParallaxStage } from "@/components/landing/HeroMotion";
 import { Typewriter } from "@/components/landing/Typewriter";
@@ -22,7 +21,6 @@ export default function Home() {
     <MotionConfig reducedMotion="user">
       <div id="top">
         <ScrollProgress />
-        <OpeningStage />
         <LandingNav />
 
         <main>
@@ -62,7 +60,7 @@ export default function Home() {
                     </Link>
                   </div>
                   <Link href="/app/simulator" className="btn-ghost">
-                    Try x402 Simulator <ArrowUpRight size={15} />
+                    Pay Live API <ArrowUpRight size={15} />
                   </Link>
                 </div>
               </HeroEntrance>

@@ -1,44 +1,58 @@
 "use client";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, CheckCircle2, Cpu, Layers, Play, ShieldCheck, Terminal } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Cpu, Layers, Loader2, Play, ShieldCheck, Terminal } from "lucide-react";
 import { useState } from "react";
 import { useOverview } from "../useOverview";
-import { contractUrl, short } from "@/lib/types";
+import { contractUrl, short, txUrl } from "@/lib/types";
 
 type ShowcaseTab = "split" | "note" | "proof";
 
 export function HeroStrip() {
-  const { data } = useOverview(15000);
+  const { data, refresh } = useOverview(15000);
   const vault = data?.vaults[0];
   const activeNote = vault?.activeNote
     ? vault.notes.find((n) => n.id === vault.activeNote) ?? vault.notes[vault.notes.length - 1]
     : vault?.notes[vault.notes.length - 1];
 
   const [tab, setTab] = useState<ShowcaseTab>("split");
-  const [simState, setSimState] = useState<"idle" | "challenging" | "settled">("idle");
-  const [callsFired, setCallsFired] = useState(0);
+  const [simState, setSimState] = useState<"idle" | "challenging" | "settled" | "error">("idle");
+  const [lastTx, setLastTx] = useState<string | null>(null);
+  const [callErr, setCallErr] = useState<string | null>(null);
 
-  const noteId = activeNote?.id ?? 4;
+  const noteId = activeNote?.id ?? null;
   const takePct = activeNote ? Math.round(activeNote.takeRateBps / 100) : 20;
   const sellerPct = 100 - takePct;
-  const baseRepaid = activeNote ? Number(activeNote.repaid) / 1e7 : 1.4;
-  const capVal = activeNote ? Number(activeNote.repayCap) / 1e7 : 240;
-  const principalVal = activeNote ? Number(activeNote.raiseTarget) / 1e7 : 200;
-  const liveRepaid = baseRepaid + callsFired * (takePct / 100);
-  const liveProgress = Math.min(100, Math.max(2, (liveRepaid / Math.max(1, capVal)) * 100));
+  const liveRepaid = activeNote ? Number(activeNote.repaid) / 1e7 : null;
+  const capVal = activeNote ? Number(activeNote.repayCap) / 1e7 : null;
+  const principalVal = activeNote ? Number(activeNote.raiseTarget) / 1e7 : null;
+  const liveProgress =
+    liveRepaid !== null && capVal !== null && capVal > 0
+      ? Math.min(100, Math.max(2, (liveRepaid / capVal) * 100))
+      : 0;
 
   const factoryId = data?.factory?.id ?? "CBEZU3TCHXDZTMKHLIWWZVIV3ARVMKLMTNEBYDVK6OK7IH36WRSHQZRL";
   const vaultId = vault?.id ?? "CB7UF7B3FVQ32EETIPZ2PIYEFDRDIIBGIYQJW6CWKIRM6O3VPHEKYO3S";
 
-  function fireDemoCall() {
+  async function fireLiveCall() {
     if (simState === "challenging") return;
     setSimState("challenging");
-    setTimeout(() => {
-      setCallsFired((c) => c + 1);
+    setCallErr(null);
+    try {
+      const r = await fetch("/api/simulate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ payer: "1" }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error ?? "Paid call failed");
+      setLastTx(j.settlement?.transaction ?? null);
       setSimState("settled");
-      setTimeout(() => setSimState("idle"), 2600);
-    }, 650);
+      await refresh();
+    } catch (e) {
+      setCallErr(e instanceof Error ? e.message : "Could not settle live call");
+      setSimState("error");
+    }
   }
 
   return (
@@ -59,7 +73,7 @@ export function HeroStrip() {
           </div>
 
           <span className="mono inline-flex items-center gap-2 rounded-full border border-[#10b981]/30 bg-[#10b981]/10 px-3 py-1 text-[11px] font-medium text-[#6ee7b7]">
-            <span className="live-dot" /> Soroban Verified &middot; 5.1s Finality
+            <span className="live-dot" /> Soroban Testnet Live &middot; 5.1s Finality
           </span>
         </div>
 
@@ -68,7 +82,7 @@ export function HeroStrip() {
             <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1">
               {[
                 { id: "split" as const, label: "Live x402 Split", icon: Terminal },
-                { id: "note" as const, label: "Note #" + noteId + " Telemetry", icon: Layers },
+                { id: "note" as const, label: noteId ? "Note #" + noteId + " Telemetry" : "Live Note Telemetry", icon: Layers },
                 { id: "proof" as const, label: "Soroban Vault Proof", icon: ShieldCheck },
               ].map((t) => {
                 const active = tab === t.id;
@@ -101,7 +115,7 @@ export function HeroStrip() {
               href="/app/simulator"
               className="mono inline-flex items-center gap-1.5 text-[12px] font-medium text-[#d5f518] transition-opacity hover:opacity-80"
             >
-              Open full simulator <ArrowUpRight size={13} />
+              Open Pay API <ArrowUpRight size={13} />
             </Link>
           </div>
 
@@ -128,22 +142,26 @@ export function HeroStrip() {
                             (simState === "challenging"
                               ? "bg-[#f59e0b]/20 text-[#fcd34d]"
                               : simState === "settled"
-                              ? "bg-[#10b981]/20 text-[#6ee7b7]"
-                              : "bg-white/10 text-[#c7d1cb]")
+                                ? "bg-[#10b981]/20 text-[#6ee7b7]"
+                                : simState === "error"
+                                  ? "bg-[#ef4444]/20 text-[#fca5a5]"
+                                  : "bg-white/10 text-[#c7d1cb]")
                           }
                         >
                           {simState === "challenging"
-                            ? "402 -> SETTLING..."
+                            ? "402 -> SETTLING ON STELLAR..."
                             : simState === "settled"
-                            ? "200 OK · SPLIT CONFIRMED"
-                            : "READY"}
+                              ? "200 OK · ON-CHAIN CONFIRMED"
+                              : simState === "error"
+                                ? "RETRY"
+                                : "LIVE ENDPOINT"}
                         </span>
                       </div>
 
                       <div className="mono mt-4 space-y-2 rounded-xl border border-white/10 bg-[#090b0a] p-3.5 text-[12px]">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="text-[#7e8a83]">endpoint</span>
-                          <span className="text-white">GET /api/x402/market-brief</span>
+                          <span className="truncate text-white">GET /api/x402/market-brief</span>
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="text-[#7e8a83]">settlement</span>
@@ -159,18 +177,29 @@ export function HeroStrip() {
                     <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                       <button
                         type="button"
-                        onClick={fireDemoCall}
+                        onClick={fireLiveCall}
                         disabled={simState === "challenging"}
                         className="btn-lime btn-lime-on-dark h-[42px] px-5 text-[13px] disabled:opacity-70"
                       >
                         <span className="inline-flex items-center gap-2">
-                          <Play size={13} />
-                          {simState === "challenging" ? "Settling 1.00 USDC..." : "Fire 1.00 USDC x402 Call"}
+                          {simState === "challenging" ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}
+                          {simState === "challenging" ? "Settling on Stellar..." : "Send Live $1.00 x402 Call"}
                         </span>
                       </button>
-                      <span className="mono text-[11.5px] text-[#8b9890]">
-                        {callsFired > 0 ? callsFired + " call" + (callsFired > 1 ? "s" : "") + " simulated" : "Interactive preview"}
-                      </span>
+                      {lastTx ? (
+                        <a
+                          href={txUrl(lastTx)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mono inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#6ee7b7] hover:underline"
+                        >
+                          Tx {short(lastTx, 6, 4)} <ArrowUpRight size={12} />
+                        </a>
+                      ) : (
+                        <span className="mono text-[11.5px] text-[#8b9890]">
+                          {callErr ? callErr : "Real Stellar Testnet tx"}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -180,7 +209,9 @@ export function HeroStrip() {
                         <span className="mono text-[11px] uppercase tracking-[0.14em] text-[#8b9890]">
                           Atomic Soroban Waterfall
                         </span>
-                        <span className="mono text-[11px] text-[#d5f518]">Note #{noteId}</span>
+                        <span className="mono text-[11px] text-[#d5f518]">
+                          {noteId ? "Note #" + noteId : "Reading RPC..."}
+                        </span>
                       </div>
 
                       <div className="mt-5 space-y-4">
@@ -219,9 +250,13 @@ export function HeroStrip() {
                     </div>
 
                     <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-3.5 text-[12px]">
-                      <span className="text-[#9aa49e]">Note #{noteId} live repaid</span>
+                      <span className="text-[#9aa49e]">
+                        {noteId ? "Note #" + noteId + " on-chain repaid" : "On-chain repaid"}
+                      </span>
                       <span className="mono font-semibold text-white">
-                        {"$" + liveRepaid.toFixed(2) + " / $" + capVal.toFixed(2) + " USDC"}
+                        {liveRepaid !== null && capVal !== null
+                          ? "$" + liveRepaid.toFixed(2) + " / $" + capVal.toFixed(2) + " USDC"
+                          : "Reading RPC..."}
                       </span>
                     </div>
                   </div>
@@ -240,14 +275,16 @@ export function HeroStrip() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <span className="mono text-[11px] uppercase tracking-[0.14em] text-[#d5f518]">
-                        Receivable Note #{noteId}
+                        {noteId ? "Receivable Note #" + noteId : "Reading Stellar RPC"}
                       </span>
                       <h3 className="mt-1 text-[22px] font-bold tracking-tight text-white">
-                        {"$" + principalVal.toFixed(0) + " USDC Principal -> $" + capVal.toFixed(0) + " USDC Cap (1.20x)"}
+                        {principalVal !== null && capVal !== null
+                          ? "$" + principalVal.toFixed(0) + " USDC Principal -> $" + capVal.toFixed(0) + " USDC Cap (" + ((activeNote?.capBps ?? 12000) / 10000).toFixed(2) + "x)"
+                          : "Loading active note from Soroban..."}
                       </h3>
                     </div>
                     <span className="mono rounded-full bg-[#10b981]/15 px-3 py-1 text-[11px] font-semibold text-[#6ee7b7]">
-                      {activeNote?.status ?? "Repaying"}
+                      {activeNote?.status ?? "Syncing"}
                     </span>
                   </div>
 
@@ -255,7 +292,9 @@ export function HeroStrip() {
                     <div className="flex justify-between text-[12.5px]">
                       <span className="text-[#9aa49e]">Repayment progress</span>
                       <span className="mono font-semibold text-white">
-                        {"$" + liveRepaid.toFixed(2) + " / $" + capVal.toFixed(2) + " USDC (" + liveProgress.toFixed(1) + "%)"}
+                        {liveRepaid !== null && capVal !== null
+                          ? "$" + liveRepaid.toFixed(2) + " / $" + capVal.toFixed(2) + " USDC (" + liveProgress.toFixed(1) + "%)"
+                          : "..."}
                       </span>
                     </div>
                     <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-white/10">
@@ -268,8 +307,8 @@ export function HeroStrip() {
 
                   <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {[
-                      ["Principal Raised", "$" + principalVal.toFixed(2)],
-                      ["Fixed Backer Yield", "+$" + (capVal - principalVal).toFixed(2)],
+                      ["Principal Raised", principalVal !== null ? "$" + principalVal.toFixed(2) : "..."],
+                      ["Fixed Backer Yield", principalVal !== null && capVal !== null ? "+$" + (capVal - principalVal).toFixed(2) : "..."],
                       ["Backer Take Rate", takePct + "% / call"],
                       ["Seller Retention", sellerPct + "% / call"],
                     ].map(([k, v]) => (
@@ -345,7 +384,7 @@ export function HeroStrip() {
                         <Cpu size={12} /> Ledger Height
                       </span>
                       <span className="mono text-[12px] font-semibold text-[#6ee7b7]">
-                        #{data?.ledger ? data.ledger.toLocaleString() : "Live RPC"}
+                        #{data?.ledger ? data.ledger.toLocaleString() : "Syncing..."}
                       </span>
                     </div>
                   </div>

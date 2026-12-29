@@ -162,7 +162,7 @@ export function CtaIsland() {
             </h2>
 
             <p className="mx-auto mt-6 max-w-lg text-[15.5px] leading-relaxed text-[#a6b4ac] md:text-[17px]">
-              Send a live HTTP 402 request with our test payer or connect Freighter to issue and fund notes directly on Soroban.
+              Send a live HTTP 402 request or connect your Stellar wallet (Freighter or 1-click Browser Testnet Wallet) to deploy vaults and fund notes directly on Soroban.
             </p>
 
             <div className="mt-9 flex flex-wrap items-center justify-center gap-6">

@@ -11,28 +11,44 @@ function ScrollCounter({
   prefix = "",
   decimals = 0,
 }: {
-  value: number;
+  value: number | null;
   prefix?: string;
   decimals?: number;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true, amount: 0.35 });
-  const [display, setDisplay] = useState(0);
+  const inView = useInView(ref, { once: true, amount: 0.2 });
+  const prevRef = useRef(0);
+  const [display, setDisplay] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!inView) return;
+    if (value === null || !inView) return;
+    const from = prevRef.current;
+    const target = value;
     const t0 = performance.now();
-    const dur = 750;
+    const dur = from === 0 ? 700 : 400;
     let raf = 0;
     function tick(now: number) {
       const p = Math.min(1, (now - t0) / dur);
       const ease = 1 - Math.pow(1 - p, 3);
-      setDisplay(value * ease);
-      if (p < 1) raf = requestAnimationFrame(tick);
+      const cur = from + (target - from) * ease;
+      setDisplay(cur);
+      if (p < 1) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        prevRef.current = target;
+      }
     }
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [inView, value]);
+
+  if (value === null || display === null) {
+    return (
+      <span ref={ref} className="tnum text-[var(--muted)]">
+        ...
+      </span>
+    );
+  }
 
   return (
     <span ref={ref} className="tnum">
@@ -52,19 +68,19 @@ export function LiveSnapshot() {
     ? vault.notes.find((n) => n.id === vault.activeNote) ?? null
     : null;
 
-  const progressPct = activeNote ? Math.min(100, Math.max(4, Math.round(activeNote.progressBps / 100))) : 6;
+  const progressPct = activeNote ? Math.min(100, Math.max(4, Math.round(activeNote.progressBps / 100))) : 0;
   const takePct = activeNote ? Math.round(activeNote.takeRateBps / 100) : 20;
   const sellerPct = 100 - takePct;
 
-  const revNum = vault ? Number(vault.stats.lifetimeRevenue) / 1e7 : 6188;
-  const callsNum = vault ? vault.stats.lifetimePayments : 17;
-  const backersNum = vault ? Number(vault.stats.lifetimeToBackers) / 1e7 : 1239.4;
+  const revNum = vault ? Number(vault.stats.lifetimeRevenue) / 1e7 : null;
+  const callsNum = vault ? vault.stats.lifetimePayments : null;
+  const backersNum = vault ? Number(vault.stats.lifetimeToBackers) / 1e7 : null;
 
   const stats = [
     {
       label: "Lifetime x402 Routed",
       node: <ScrollCounter value={revNum} prefix="$" decimals={2} />,
-      sub: "USDC settled on Testnet",
+      sub: "Live USDC on Stellar Testnet",
     },
     {
       label: "Paid API Calls Split",
@@ -80,10 +96,10 @@ export function LiveSnapshot() {
       label: "Current Ledger",
       node: (
         <span className="tnum">
-          {data?.ledger ? "#" + data.ledger.toLocaleString() : "Live RPC"}
+          {data?.ledger ? "#" + data.ledger.toLocaleString() : "..."}
         </span>
       ),
-      sub: vault ? short(vault.id, 6, 4) : "Stellar Soroban",
+      sub: vault ? short(vault.id, 6, 4) : "Reading Soroban RPC",
     },
   ];
 
@@ -155,7 +171,7 @@ export function LiveSnapshot() {
                 Run a live paid API call
               </h3>
               <p className="mt-2 max-w-md text-[14.5px] leading-relaxed text-[var(--grey)]">
-                Trigger an HTTP 402 challenge, settle 1 USDC on Stellar Testnet, and watch the vault split update live.
+                Trigger an HTTP 402 challenge, settle 1 USDC on Stellar Testnet, and unlock live Stellar Horizon DEX market data.
               </p>
             </div>
 
@@ -206,10 +222,10 @@ export function LiveSnapshot() {
             <div className="mt-7 rounded-2xl border border-[var(--hair)] bg-[var(--surface-soft)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="mono text-[11.5px] font-bold text-[var(--ink)]">
-                  ACTIVE NOTE #{activeNote?.id ?? 4}
+                  {activeNote ? "ACTIVE NOTE #" + activeNote.id : "READING SOROBAN RPC"}
                 </span>
                 <span className="mono rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#065f46]">
-                  {vault ? vault.stats.notesRepaid + " / " + vault.stats.notesOpened : "1 / 4"} NOTES REPAID
+                  {vault ? vault.stats.notesRepaid + " / " + vault.stats.notesOpened + " NOTES REPAID" : "SYNCING"}
                 </span>
               </div>
 
@@ -218,9 +234,11 @@ export function LiveSnapshot() {
                   <span className="mono font-medium text-[var(--grey)]">
                     {activeNote
                       ? usdc(activeNote.repaid) + " / " + usdc(activeNote.repayCap) + " USDC repaid"
-                      : "1.40 / 240.00 USDC repaid"}
+                      : "Reading on-chain state..."}
                   </span>
-                  <span className="mono font-semibold text-[var(--emerald-text)]">{progressPct}%</span>
+                  <span className="mono font-semibold text-[var(--emerald-text)]">
+                    {activeNote ? progressPct + "%" : "..."}
+                  </span>
                 </div>
                 <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--chip)]">
                   <div
@@ -241,7 +259,7 @@ export function LiveSnapshot() {
                 </div>
                 <div>
                   <p className="mono text-[10px] uppercase text-[var(--muted)]">Audit</p>
-                  <p className="mt-0.5 text-[12.5px] font-bold text-[var(--emerald-text)]">Verified</p>
+                  <p className="mt-0.5 text-[12.5px] font-bold text-[var(--emerald-text)]">On-Chain</p>
                 </div>
               </div>
             </div>

@@ -66,7 +66,7 @@ export async function POST(req: Request) {
     );
     if (!usdcBal) {
       return NextResponse.json(
-        { error: "Add the Test USDC trustline first (Step 3) before requesting Test USDC." },
+        { error: "Add the Test USDC trustline first before requesting Test USDC." },
         { status: 409 },
       );
     }

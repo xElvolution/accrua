@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowUp, ArrowUpRight, RotateCcw } from "lucide-react";
+import { ArrowUp, ArrowUpRight } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { LogoMark } from "./Logo";
 import { contractUrl } from "@/lib/types";
@@ -130,13 +130,6 @@ function DotMatrixWordmark() {
 }
 
 export function Footer() {
-  function replayIntro() {
-    if (typeof window === "undefined") return;
-    sessionStorage.removeItem("accrua_intro_seen");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    window.dispatchEvent(new CustomEvent("accrua:replay-intro"));
-  }
-
   return (
     <footer className="relative mt-24 bg-[#0b0c0b] pt-16 text-white md:pt-24">
       <div className="wrap">
@@ -155,12 +148,6 @@ export function Footer() {
               <span className="mono inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] text-[#c7d1cb]">
                 <span className="live-dot" /> Stellar Testnet Live
               </span>
-              <button
-                onClick={replayIntro}
-                className="mono inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[11px] text-[#9aa49e] transition-colors hover:border-[#d5f518]/50 hover:text-[#d5f518]"
-              >
-                <RotateCcw size={11} /> Replay intro
-              </button>
             </div>
           </div>
 
@@ -169,7 +156,7 @@ export function Footer() {
             <ul className="mt-4 space-y-2.5 text-[14px] text-[#c7d1cb]">
               <li><Link href="/" className="transition-colors hover:text-[#d5f518]">Overview</Link></li>
               <li><Link href="/app/vaults" className="transition-colors hover:text-[#d5f518]">Live Vaults</Link></li>
-              <li><Link href="/app/simulator" className="transition-colors hover:text-[#d5f518]">x402 Simulator</Link></li>
+              <li><Link href="/app/simulator" className="transition-colors hover:text-[#d5f518]">Pay Live API</Link></li>
               <li><Link href="/app/notes" className="transition-colors hover:text-[#d5f518]">Issue &amp; Fund</Link></li>
               <li><Link href="/app/activity" className="transition-colors hover:text-[#d5f518]">Event Ledger</Link></li>
               <li><Link href="/app/integrate" className="transition-colors hover:text-[#d5f518]">SDK Studio</Link></li>
@@ -249,9 +236,9 @@ export function Footer() {
             </p>
             <div className="btn-group btn-group-dark mt-5">
               <Link href="/app/simulator" className="btn-lime btn-lime-on-dark h-[42px] px-5 text-[13.5px]">
-                <span>Run x402 call</span>
+                <span>Pay Live API</span>
               </Link>
-              <Link href="/app/simulator" aria-label="Run x402 call" className="btn-round h-[42px] w-[42px]">
+              <Link href="/app/simulator" aria-label="Pay Live API" className="btn-round h-[42px] w-[42px]">
                 <ArrowUpRight size={16} />
               </Link>
             </div>

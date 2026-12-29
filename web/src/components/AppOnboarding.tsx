@@ -40,7 +40,7 @@ export function AppOnboarding() {
       // ignore
     }
     if (accessMode === "freighter" && !wallet.address) {
-      await wallet.connect();
+      wallet.openModal();
     }
     setOpen(false);
   }
@@ -288,8 +288,8 @@ export function AppOnboarding() {
                       <div className="grid grid-cols-2 rounded-full border border-[var(--hair)] bg-[var(--surface-soft)] p-1">
                         {(
                           [
-                            { id: "testnet" as const, icon: Sparkles, label: "Testnet Account" },
-                            { id: "freighter" as const, icon: Wallet, label: "Freighter Wallet" },
+                            { id: "testnet" as const, icon: Sparkles, label: "Explore Live" },
+                            { id: "freighter" as const, icon: Wallet, label: "Connect Wallet" },
                           ] as const
                         ).map((opt) => {
                           const Icon = opt.icon;
@@ -321,7 +321,7 @@ export function AppOnboarding() {
                         })}
                       </div>
                       <p className="mt-2 px-1 text-[11.5px] text-[var(--muted)]">
-                        Instant pre-funded Stellar Testnet signer, or connect Freighter anytime.
+                        Explore live Stellar Testnet vaults right away, or connect Freighter / create an instant Testnet wallet.
                       </p>
                     </div>
                   </motion.div>

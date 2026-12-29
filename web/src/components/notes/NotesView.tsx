@@ -68,6 +68,13 @@ export function NotesView() {
   const [acct, setAcct] = useState<AccountInfo | null>(null);
   const [tab, setTab] = useState<"issue" | "fund">("fund");
   const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const t = new URLSearchParams(window.location.search).get("tab");
+      if (t === "issue" || t === "fund") setTab(t);
+    }
+  }, []);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string; hash?: string } | null>(null);
   const [done, setDone] = useState<Done[]>([]);
 
@@ -117,7 +124,8 @@ export function NotesView() {
 
   async function ensureWallet() {
     if (wallet.address) return wallet.address;
-    return wallet.connect();
+    wallet.openModal();
+    return null;
   }
 
   async function deployMyVault() {
@@ -358,7 +366,8 @@ export function NotesView() {
           <div className="grid-dark island min-w-0 p-5 text-white sm:p-6">
             <div className="flex items-center justify-between">
               <span className="mono inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-[#d5f518]">
-                <Wallet size={13} /> Freighter Wallet
+                <Wallet size={13} />{" "}
+                {wallet.mode === "local" ? "Browser Testnet Wallet" : "Stellar Wallet"}
               </span>
               {wallet.address && (
                 <button
@@ -399,26 +408,35 @@ export function NotesView() {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={wallet.disconnect}
-                  className="mt-4 text-[12.5px] text-[#a6b4ac] underline underline-offset-4 hover:text-white"
-                >
-                  Disconnect wallet
-                </button>
+                <div className="mt-4 flex items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={wallet.openModal}
+                    className="text-[12.5px] font-semibold text-[#d5f518] underline underline-offset-4 hover:text-white"
+                  >
+                    Manage wallet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={wallet.disconnect}
+                    className="text-[12.5px] text-[#a6b4ac] underline underline-offset-4 hover:text-white"
+                  >
+                    Disconnect
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="mt-4">
                 <p className="text-[14px] leading-relaxed text-[#a6b4ac]">
-                  Connect Freighter on Stellar Testnet to sign with your own wallet, or use the one-click Testnet sandbox actions in the Fund &amp; Issue panel.
+                  Connect Freighter or create a 1-click self-custody Browser Testnet Wallet (auto-funded with XLM &amp; 50 Test USDC) to sign vaults and notes directly.
                 </p>
                 <button
                   type="button"
-                  onClick={wallet.connect}
+                  onClick={wallet.openModal}
                   disabled={wallet.connecting}
                   className="btn-lime btn-lime-on-dark mt-5 w-full"
                 >
-                  <span>{wallet.connecting ? "Connecting..." : "Connect Freighter"}</span>
+                  <span>{wallet.connecting ? "Setting up wallet..." : "Connect Stellar Wallet"}</span>
                 </button>
                 {wallet.error && <p className="mt-3 text-[12.5px] text-[#fca5a5]">{wallet.error}</p>}
               </div>
@@ -757,7 +775,7 @@ export function NotesView() {
                                     ? "Deploy My Seller Vault"
                                     : myActiveNote
                                       ? `Note #${myActiveNote.id} Active`
-                                      : "Open Note in Freighter"}
+                                      : "Open Note On-Chain"}
                           </span>
                         </span>
                       </button>
@@ -955,7 +973,7 @@ export function NotesView() {
                             <span className="inline-flex items-center gap-2 truncate">
                               {busy?.startsWith("Fund Note") && <Loader2 size={15} className="shrink-0 animate-spin" />}
                               <span className="truncate">
-                                {wallet.address ? "Buy Shares in Freighter" : "Connect & Buy Shares"}
+                                {wallet.address ? "Buy Note Shares" : "Connect & Buy Shares"}
                               </span>
                             </span>
                           </button>

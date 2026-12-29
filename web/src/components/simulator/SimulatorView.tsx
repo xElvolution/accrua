@@ -1,15 +1,73 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, ArrowUpRight, Check, Coins, Copy, FileCode2, GitBranch, Globe, Loader2, Play, ShieldAlert, ShieldCheck, Terminal, Wallet } from "lucide-react";
+import {
+  Activity,
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  Coins,
+  Copy,
+  FileCode2,
+  GitBranch,
+  Globe,
+  Loader2,
+  Play,
+  ShieldAlert,
+  ShieldCheck,
+  Terminal,
+  Wallet,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { PageHead } from "../PageHead";
 import { StatusPill } from "../StatusPill";
 import { useOverview } from "../useOverview";
 import { useWallet } from "../WalletProvider";
+import { USDC_SAC_ID } from "@/lib/config";
 import { short, txUrl, usdc, type NoteView } from "@/lib/types";
 
-interface Step { key: string; label: string; status: number | null; txHash: string | null; detail: string; at: number }
-interface Route { noteId: number; amount: string; toBackers: string; toSeller: string }
+interface Step {
+  key: string;
+  label: string;
+  status: number | null;
+  txHash: string | null;
+  detail: string;
+  at: number;
+}
+interface Route {
+  noteId: number;
+  amount: string;
+  toBackers: string;
+  toSeller: string;
+}
+interface MarketBriefPayload {
+  product: string;
+  generatedAt?: string;
+  source?: string;
+  settledTo?: string;
+  market?: {
+    pair: string;
+    dexVenue: string;
+    bid: number | null;
+    ask: number | null;
+    mid: number | null;
+    spreadBps: number | null;
+    bidDepthUsdc: number | null;
+    askDepthXlm: number | null;
+    mainnetLedger: {
+      sequence: number;
+      closedAt: string;
+      txCount: number;
+      opCount: number;
+      baseFeeStroops: number;
+    } | null;
+    testnetLedger: {
+      sequence: number;
+      closedAt: string;
+      txCount: number;
+    } | null;
+  };
+  brief: { pair: string; signal: string }[];
+}
 interface SimResult {
   blocked?: boolean;
   guardReason?: string;
@@ -18,7 +76,7 @@ interface SimResult {
   payer: string;
   required: { accepts?: { amount: string; payTo: string; asset: string; network: string }[] } | null;
   settlement: { success: boolean; transaction?: string; payer?: string } | null;
-  product: { product: string; brief: { pair: string; signal: string }[] } | null;
+  product: MarketBriefPayload | null;
   route: Route | null;
   steps: Step[];
   before: { note: NoteView | null };
@@ -59,6 +117,8 @@ export function SimulatorView() {
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [result, setResult] = useState<SimResult | null>(null);
+  const [walletProduct, setWalletProduct] = useState<MarketBriefPayload | null>(null);
+  const [walletSettle, setWalletSettle] = useState<{ transaction?: string; syncHash?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [payer, setPayer] = useState<"1" | "2">("1");
   const [runs, setRuns] = useState<{ tx: string; route: Route | null; payer: string }[]>([]);
@@ -73,6 +133,7 @@ export function SimulatorView() {
   async function run(simulateDiversion = false) {
     setError(null);
     setResult(null);
+    setWalletProduct(null);
     setPhase("request");
     timers.current.push(setTimeout(() => setPhase((p) => (p === "request" ? "paying" : p)), 1100));
     try {
@@ -94,6 +155,7 @@ export function SimulatorView() {
       setResult(j);
       await new Promise((res) => setTimeout(res, 750));
       setPhase("done");
+      setInspectorTab("payload");
       if (j.settlement?.transaction) {
         setRuns((prev) => [{ tx: j.settlement!.transaction!, route: j.route, payer: j.payer }, ...prev].slice(0, 6));
       }
@@ -108,41 +170,24 @@ export function SimulatorView() {
   async function payWithWallet() {
     setWalletMsg(null);
     if (!wallet.address) {
-      const a = await wallet.connect();
-      if (!a) {
-        setWalletMsg(
-          wallet.installed === false
-            ? "Freighter is not installed. Install it from freighter.app, or use the test payer."
-            : "Connect Freighter to pay with your own wallet.",
-        );
-        return;
-      }
+      wallet.openModal();
+      return;
     }
     setWalletBusy(true);
     try {
-      const f = await import("@stellar/freighter-api");
       const { x402Client } = await import("@x402/core/client");
       const { wrapFetchWithPayment } = await import("@x402/fetch");
       const { ExactStellarScheme } = await import("@x402/stellar/exact/client");
-      const address = wallet.address ?? (await f.getAddress()).address;
-      const signer = {
-        address,
-        signAuthEntry: async (entryXdr: string, opts?: { networkPassphrase?: string; address?: string }) => {
-          const r = await f.signAuthEntry(entryXdr, { networkPassphrase: opts?.networkPassphrase, address });
-          if (r.error || !r.signedAuthEntry) throw new Error(typeof r.error === "string" ? r.error : "Signature rejected");
-          return { signedAuthEntry: r.signedAuthEntry, signerAddress: r.signerAddress };
-        },
-        signTransaction: async (txXdr: string, opts?: { networkPassphrase?: string; address?: string }) => {
-          const r = await f.signTransaction(txXdr, { networkPassphrase: opts?.networkPassphrase, address });
-          if (r.error) throw new Error(typeof r.error === "string" ? r.error : "Signature rejected");
-          return { signedTxXdr: r.signedTxXdr, signerAddress: r.signerAddress };
-        },
-      };
-      const client = new x402Client().register("stellar:*", new ExactStellarScheme(signer));
+      const signer = await wallet.getX402Signer();
+      const address = signer.address;
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const client = new x402Client().register("stellar:*", new ExactStellarScheme(signer as any));
       client.setSpendControls({
-        allowedAssets: [{ network: "stellar:testnet", asset: "CD2VOGM7FSUTJOGMJTQYOO5FGMNSHABEBHJCIRLZ3MZPX7UJ3Z27JZYB" }],
+        allowedAssets: [{ network: "stellar:testnet", asset: USDC_SAC_ID }],
       });
       const paidFetch = wrapFetchWithPayment(fetch, client);
+
       setWalletMsg("Routing Guard: verifying x402 payTo matches committed Soroban Vault...");
       const guardProbe = await fetch("/api/x402/market-brief", { cache: "no-store" });
       const prHeader = guardProbe.headers.get("payment-required");
@@ -159,7 +204,12 @@ export function SimulatorView() {
           );
         }
       }
-      setWalletMsg("Routing Guard passed. Waiting for your signature in Freighter...");
+
+      setWalletMsg(
+        wallet.mode === "local"
+          ? "Routing Guard passed. Signing x402 USDC authorization with your Browser Testnet Wallet..."
+          : "Routing Guard passed. Waiting for your signature in Freighter...",
+      );
       const res = await paidFetch("/api/x402/market-brief");
       if (!res.ok) {
         const t = await res.text();
@@ -167,7 +217,13 @@ export function SimulatorView() {
       }
       const hdr = res.headers.get("payment-response");
       const settle = hdr ? JSON.parse(atob(hdr)) : null;
-      setWalletMsg("Settled. Routing the payment through the vault...");
+      const payload = (await res.json().catch(() => null)) as MarketBriefPayload | null;
+      if (payload) {
+        setWalletProduct(payload);
+        setInspectorTab("payload");
+      }
+
+      setWalletMsg("Settled 1.00 USDC. Routing the 80/20 split through the Soroban vault...");
       const s = await fetch("/api/tx/build", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -185,15 +241,25 @@ export function SimulatorView() {
         const sj = await sub.json();
         if (sub.ok) syncHash = sj.hash;
       }
+
+      const txHash = settle?.transaction ?? syncHash ?? "";
+      setWalletSettle({ transaction: settle?.transaction, syncHash: syncHash ?? undefined });
+      if (txHash) {
+        setRuns((prev) => [{ tx: txHash, route: null, payer: address }, ...prev].slice(0, 6));
+      }
       setWalletMsg(
-        "Paid and routed. Settlement " +
-          short(settle?.transaction ?? "", 8, 6) +
-          (syncHash ? ", split " + short(syncHash, 8, 6) : ""),
+        "Paid from your wallet and unlocked live Stellar DEX data." +
+          (settle?.transaction ? " Settlement " + short(settle.transaction, 8, 6) : "") +
+          (syncHash ? ", vault split " + short(syncHash, 8, 6) : ""),
       );
       refresh();
     } catch (e) {
       const m = e instanceof Error ? e.message : "Wallet payment failed";
-      setWalletMsg(/trustline|balance/i.test(m) ? m + " Your wallet needs test USDC first; see Notes for funding steps." : m);
+      setWalletMsg(
+        /trustline|balance/i.test(m)
+          ? m + " Open your Wallet panel in the top bar to fund XLM, add the USDC trustline, and mint 50 Test USDC."
+          : m,
+      );
     } finally {
       setWalletBusy(false);
     }
@@ -202,6 +268,7 @@ export function SimulatorView() {
   const shownNote = phase === "done" && result?.after.note ? result.after.note : liveNote;
   const beforeNote = result?.before.note ?? null;
   const busy = phase === "request" || phase === "paying" || phase === "routing";
+  const unlockedBrief = result?.product ?? walletProduct;
 
   const inspectorPayload =
     inspectorTab === "challenge"
@@ -216,7 +283,7 @@ export function SimulatorView() {
               {
                 scheme: "exact",
                 network: "stellar:testnet",
-                asset: "CD2VOGM7FSUTJOGMJTQYOO5FGMNSHABEBHJCIRLZ3MZPX7UJ3Z27JZYB",
+                asset: USDC_SAC_ID,
                 amount: "10000000",
                 payTo: vault?.id ?? "CB7UF7B3FVQ32EETIPZ2PIYEFDRDIIBGIYQJW6CWKIRM6O3VPHEKYO3S",
               },
@@ -227,16 +294,18 @@ export function SimulatorView() {
         )
       : inspectorTab === "settlement"
       ? JSON.stringify(
-          result?.settlement ?? {
-            info: "Run a paid call to inspect the live Stellar Testnet settlement hash and vault sync receipt.",
-          },
+          result?.settlement ??
+            walletSettle ?? {
+              info: "Send a paid call to inspect the live Stellar Testnet settlement hash and vault sync receipt.",
+            },
           null,
           2,
         )
       : JSON.stringify(
-          result?.product ?? {
-            product: "Accrua Market Brief (x402 gated)",
-            info: "Unlocked automatically on HTTP 200 after USDC settles to the vault.",
+          unlockedBrief ?? {
+            product: "Accrua Live Stellar Market Brief (x402 gated)",
+            source: "Stellar Horizon Mainnet SDEX & Testnet RPC",
+            info: "Unlocked automatically on HTTP 200 after 1.00 USDC settles to the Soroban vault.",
           },
           null,
           2,
@@ -251,16 +320,63 @@ export function SimulatorView() {
   return (
     <div className="pb-24">
       <PageHead
-        eyebrow="x402 Revenue Terminal"
+        eyebrow="Live x402 Paid Endpoint"
         title="Pay API"
-        
-        sub="Send a live $1.00 USDC payment to the metered Market Brief API and watch Stellar settle the 80/20 split in real time."
+        sub="Pay $1.00 Testnet USDC to unlock live Stellar Horizon SDEX XLM/USDC orderbook and ledger telemetry, routed atomically through the Soroban vault."
       />
 
       <div className="wrap mt-8 grid gap-6 sm:mt-12 lg:grid-cols-12">
         {/* Left: Dark Execution Terminal */}
         <div className="grid-dark island min-w-0 overflow-hidden p-4 text-white sm:p-6 md:p-8 lg:col-span-7">
-          <div className="flex flex-col items-stretch gap-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          {/* Primary: Direct Connected Wallet Payment Bar */}
+          <div className="flex flex-col items-stretch justify-between gap-3.5 rounded-2xl border border-[#d5f518]/30 bg-[#141a16] px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#d5f518]/15 text-[#d5f518]">
+                <Wallet size={18} />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[14.5px] font-semibold text-white">
+                  {wallet.address
+                    ? `Pay $1.00 from Your Wallet (${short(wallet.address, 5, 4)})`
+                    : "Pay $1.00 from Your Own Stellar Wallet"}
+                </p>
+                <p className="text-[12px] text-[#9aa49e]">
+                  {wallet.address
+                    ? wallet.mode === "local"
+                      ? "Signed locally by your Browser Testnet Wallet via x402"
+                      : "Signed via Freighter extension on Stellar Testnet"
+                    : "Works with Freighter or our 1-click Browser Testnet Wallet"}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={payWithWallet}
+              disabled={walletBusy}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#d5f518] px-5 py-2.5 text-[13.5px] font-bold text-[#0d0e0d] transition-colors hover:bg-[#c5e800] disabled:opacity-60 sm:w-auto"
+            >
+              {walletBusy && <Loader2 size={14} className="animate-spin" />}
+              {walletBusy ? "Signing & Settling..." : wallet.address ? "Pay $1.00 USDC" : "Connect Wallet"}
+            </button>
+            {walletMsg && (
+              <div className="flex w-full flex-wrap items-center justify-between gap-2 text-[12.5px] text-[#d5f518]">
+                <span className="break-words">{walletMsg}</span>
+                {walletSettle?.transaction && (
+                  <a
+                    href={txUrl(walletSettle.transaction)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mono inline-flex shrink-0 items-center gap-1 text-[12px] text-[#6ee7b7] hover:underline"
+                  >
+                    Explorer <ArrowUpRight size={12} />
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Instant Testnet Payer Controls */}
+          <div className="mt-5 flex flex-col items-stretch gap-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div className="flex w-full items-center gap-1 rounded-full border border-white/10 bg-white/5 p-1 sm:w-auto">
               {(["1", "2"] as const).map((p) => (
                 <button
@@ -279,7 +395,7 @@ export function SimulatorView() {
                       transition={{ type: "spring", stiffness: 400, damping: 32 }}
                     />
                   )}
-                  <span className="relative z-10 whitespace-nowrap">Testnet Account {p}</span>
+                  <span className="relative z-10 whitespace-nowrap">Testnet Payer {p}</span>
                 </button>
               ))}
             </div>
@@ -313,7 +429,7 @@ export function SimulatorView() {
           </div>
 
           {/* Settlement Pipeline */}
-          <div className="mt-6 space-y-2.5 sm:mt-8 sm:space-y-3">
+          <div className="mt-6 space-y-2.5 sm:mt-7 sm:space-y-3">
             {STAGES.map((s) => {
               const st = stageState(s.key, phase, result);
               const StageIcon = s.icon;
@@ -460,27 +576,69 @@ export function SimulatorView() {
             )}
           </AnimatePresence>
 
-          {/* Freighter Direct Wallet Payment Bar */}
-          <div className="mt-6 flex flex-col items-stretch justify-between gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-[#d5f518]">
-                <Wallet size={18} />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[14px] font-semibold text-white">Pay with your own Freighter wallet</p>
-                <p className="text-[12px] text-[#9aa49e]">Signs a live x402 USDC authorization on Stellar Testnet</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={payWithWallet}
-              disabled={walletBusy}
-              className="w-full rounded-full border border-white/20 bg-white px-4 py-2.5 text-[13px] font-semibold text-[#0d0e0d] transition-colors hover:bg-[#d5f518] disabled:opacity-60 sm:w-auto sm:py-2"
-            >
-              {walletBusy ? "Signing..." : wallet.address ? "Pay 1 USDC" : "Connect Freighter"}
-            </button>
-            {walletMsg && <p className="w-full break-words text-[12.5px] text-[#d5f518]">{walletMsg}</p>}
-          </div>
+          {/* Unlocked Live Stellar Horizon Market Brief Card */}
+          <AnimatePresence>
+            {unlockedBrief && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-6 rounded-2xl border border-[#10b981]/40 bg-[#0d1915] p-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="mono inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.13em] text-[#6ee7b7]">
+                    <Activity size={13} /> Unlocked HTTP 200 · Live Stellar DEX Feed
+                  </span>
+                  {unlockedBrief.generatedAt && (
+                    <span className="mono text-[11px] text-[#8b9890]">
+                      {new Date(unlockedBrief.generatedAt).toLocaleTimeString()}
+                    </span>
+                  )}
+                </div>
+
+                {unlockedBrief.market && (
+                  <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    <div className="rounded-xl bg-white/[0.05] p-3">
+                      <p className="mono text-[10px] uppercase text-[#8b9890]">XLM/USDC Bid</p>
+                      <p className="tnum mt-1 text-[16px] font-bold text-white">
+                        {unlockedBrief.market.bid !== null ? "$" + unlockedBrief.market.bid.toFixed(5) : "N/A"}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white/[0.05] p-3">
+                      <p className="mono text-[10px] uppercase text-[#8b9890]">XLM/USDC Ask</p>
+                      <p className="tnum mt-1 text-[16px] font-bold text-white">
+                        {unlockedBrief.market.ask !== null ? "$" + unlockedBrief.market.ask.toFixed(5) : "N/A"}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white/[0.05] p-3">
+                      <p className="mono text-[10px] uppercase text-[#8b9890]">SDEX Spread</p>
+                      <p className="tnum mt-1 text-[16px] font-bold text-[#d5f518]">
+                        {unlockedBrief.market.spreadBps !== null
+                          ? unlockedBrief.market.spreadBps.toFixed(1) + " bps"
+                          : "N/A"}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white/[0.05] p-3">
+                      <p className="mono text-[10px] uppercase text-[#8b9890]">Mainnet Ledger</p>
+                      <p className="tnum mt-1 text-[15px] font-bold text-[#6ee7b7]">
+                        {unlockedBrief.market.mainnetLedger
+                          ? "#" + unlockedBrief.market.mainnetLedger.sequence.toLocaleString("en-US")
+                          : "Live"}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <ul className="mt-4 space-y-2 border-t border-white/10 pt-3.5 text-[12.5px]">
+                  {unlockedBrief.brief.map((row) => (
+                    <li key={row.pair} className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                      <span className="mono shrink-0 font-semibold text-[#d5f518]">{row.pair}</span>
+                      <span className="text-[#d5ded9] sm:text-right">{row.signal}</span>
+                    </li>
+                  ))}
+                </ul>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Right: Live Vault Impact + Copyable JSON Inspector */}
@@ -575,7 +733,9 @@ export function SimulatorView() {
                 {runs.map((r) => (
                   <li key={r.tx} className="flex items-center justify-between py-2.5 text-[13px]">
                     <span className="font-medium">
-                      {r.route ? "+$" + usdc(r.route.toBackers) + " backers / +$" + usdc(r.route.toSeller) + " seller" : "Settled"}
+                      {r.route
+                        ? "+$" + usdc(r.route.toBackers) + " backers / +$" + usdc(r.route.toSeller) + " seller"
+                        : "Settled from " + short(r.payer, 4, 4)}
                     </span>
                     <a
                       href={txUrl(r.tx)}

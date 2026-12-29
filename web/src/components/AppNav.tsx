@@ -86,16 +86,21 @@ export function AppNav() {
 
           <button
             type="button"
-            onClick={wallet.address ? wallet.disconnect : wallet.connect}
-            disabled={wallet.connecting}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0f1110] px-2.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#1e2421] disabled:opacity-60 sm:px-3.5 sm:text-[12.5px]"
-            title={wallet.address ? "Click to disconnect Freighter" : "Connect Freighter wallet"}
+            onClick={wallet.openModal}
+            className="relative inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0f1110] px-2.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#1e2421] sm:px-3.5 sm:text-[12.5px]"
+            title={wallet.address ? "Manage connected Stellar wallet" : "Connect Stellar wallet"}
           >
             <Wallet size={13.5} className="shrink-0 text-[#d5f518]" />
             <span className={wallet.address ? "mono" : "whitespace-nowrap"}>
-              {wallet.address ? short(wallet.address, 4, 4) : wallet.connecting ? "Connecting..." : "Connect"}
+              {wallet.address ? short(wallet.address, 4, 4) : wallet.connecting ? "Setting up..." : "Connect"}
             </span>
             {!wallet.address && !wallet.connecting && <span className="hidden sm:inline">Wallet</span>}
+            {wallet.networkWarning && (
+              <span
+                className="h-2 w-2 shrink-0 rounded-full bg-[#f59e0b]"
+                title={wallet.networkWarning}
+              />
+            )}
           </button>
 
           <button

@@ -162,7 +162,7 @@ export async function POST(req: Request) {
           ? onChainOk
             ? `On-chain SHA-256 matches canonical URL (${computedSha256.slice(0, 16)}...)`
             : `On-chain commitment (${onChainCommitment.slice(0, 16)}...) differs from URL SHA-256 (${computedSha256.slice(0, 16)}...)`
-          : "No endpoint_commitment() stored on this vault yet — commit it in Step 2 below.",
+          : "No endpoint_commitment() stored on this vault yet. Commit it on-chain using Commit On-Chain.",
       },
       {
         key: "manifest",

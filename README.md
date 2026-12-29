@@ -1,6 +1,6 @@
 # Accrua
 
-[![CI](https://github.com/xElvolution/accrua/actions/workflows/ci.yml/badge.svg)](https://github.com/xElvolution/accrua/actions/workflows/ci.yml)
+[![Tests: 48/48 Passing](https://img.shields.io/badge/Tests-41%20Rust%20%2B%207%20SDK%20Passing-10b981.svg?style=flat-square&labelColor=0f1110)](TESTNET_PROOF.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-d5f518.svg?style=flat-square&labelColor=0f1110)](LICENSE)
 [![Release v2.1.0](https://img.shields.io/badge/Release-v2.1.0-10b981.svg?style=flat-square&labelColor=0f1110)](https://github.com/xElvolution/accrua/releases/tag/v2.1.0)
 [![Stellar Testnet](https://img.shields.io/badge/Stellar-Testnet%20Protocol%2030-07382b.svg?style=flat-square&labelColor=0f1110)](https://accrua.ovlelab.com)

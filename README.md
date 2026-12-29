@@ -7,7 +7,7 @@
 
 **On-chain revenue-based credit vaults on Stellar Soroban for x402 paid APIs and AI agents.**
 
-Pay-per-call AI and data APIs raise non-dilutive USDC working capital against future `HTTP 402` (`x402`) revenue. Every customer or AI-agent API payment routes through a non-custodial Soroban Revenue Vault and splits atomically (`80%` builder / `20%` backers) until a fixed repayment cap (`1.10x–1.30x`) is reached — protected by **milestone-staged principal tranches**, an **on-chain SHA-256 endpoint lock**, and a **drop-in `@accrua/x402` AI-agent Routing Guard**.
+Pay-per-call AI and data APIs raise non-dilutive USDC working capital against future `HTTP 402` (`x402`) revenue. Every customer or AI-agent API payment routes through a non-custodial Soroban Revenue Vault and splits atomically (`80%` builder / `20%` backers) until a fixed repayment cap (`1.10x-1.30x`) is reached, protected by **milestone-staged principal tranches**, an **on-chain SHA-256 endpoint lock**, and a **drop-in `@accrua/x402` AI-agent Routing Guard**.
 
 - **Live Web App (HTTPS):** [https://accrua.ovlelab.com](https://accrua.ovlelab.com)
 - **Live Vault Overview & Safeguards:** [https://accrua.ovlelab.com/app/vaults](https://accrua.ovlelab.com/app/vaults)
@@ -16,13 +16,14 @@ Pay-per-call AI and data APIs raise non-dilutive USDC working capital against fu
 - **Live "Connect Your API" SDK Studio:** [https://accrua.ovlelab.com/app/integrate](https://accrua.ovlelab.com/app/integrate)
 - **Drop-In TypeScript SDK:** [`packages/accrua-x402`](packages/accrua-x402) · **Zero-Install AI Agent Demo:** [`examples/ai-agent-demo.mjs`](examples/ai-agent-demo.mjs)
 - **x402 Vault Binding Manifest:** [https://accrua.ovlelab.com/.well-known/accrua-x402.json](https://accrua.ovlelab.com/.well-known/accrua-x402.json)
-- **34+ Transaction Testnet Proof Log:** [TESTNET_PROOF.md](TESTNET_PROOF.md) · **Technical Deck (v2):** [Accrua-Overview-v2.pdf](docs/Accrua-Overview-v2.pdf) · **License:** [MIT](LICENSE)
+- **34+ Transaction Testnet Proof Log:** [TESTNET_PROOF.md](TESTNET_PROOF.md) · **Technical Deck (v2):** [Accrua-Overview-v2.pdf](docs/Accrua-Overview-v2.pdf)
+- **Project Governance:** [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [MIT License](LICENSE)
 
 ---
 
 ## 5-Line Integration (`@accrua/x402` SDK + AI-Agent Guard)
 
-Any API builder can bind an existing Next.js or Express endpoint to an Accrua Soroban Vault in 5 lines — and any AI agent can verify `payTo === vaultId` + on-chain `endpoint_commitment()` before signing a single stroop of USDC:
+Any API builder can bind an existing Next.js or Express endpoint to an Accrua Soroban Vault in 5 lines, and any AI agent can verify `payTo === vaultId` plus on-chain `endpoint_commitment()` before signing a single stroop of USDC:
 
 ```ts
 // Seller API (refuses personal G... wallets at startup)
@@ -52,13 +53,13 @@ Every contract, Wasm hash, and end-to-end scenario below is live on Stellar Test
 |---|---|---|
 | **Accrua v2 Factory** | `CBEZU3TCHXDZTMKHLIWWZVIV3ARVMKLMTNEBYDVK6OK7IH36WRSHQZRL` | [View Contract](https://stellar.expert/explorer/testnet/contract/CBEZU3TCHXDZTMKHLIWWZVIV3ARVMKLMTNEBYDVK6OK7IH36WRSHQZRL) · Wasm `c2450964...37b2` (4,325 B) |
 | **Primary Seller Vault (v2)** | `CB7UF7B3FVQ32EETIPZ2PIYEFDRDIIBGIYQJW6CWKIRM6O3VPHEKYO3S` | [View Contract](https://stellar.expert/explorer/testnet/contract/CB7UF7B3FVQ32EETIPZ2PIYEFDRDIIBGIYQJW6CWKIRM6O3VPHEKYO3S) · Wasm `5bc7443a...ddb6` (37,778 B) · Active x402 Repaying Note `#3` |
-| **Open Funding Vault (v2)** | `CAT2ZPZAAJU5QEABUYTEZLVHF45TOLY4ZRT4LQJJNJOJJFCROK5MFEAO` | [View Contract](https://stellar.expert/explorer/testnet/contract/CAT2ZPZAAJU5QEABUYTEZLVHF45TOLY4ZRT4LQJJNJOJJFCROK5MFEAO) · Active Funding Note `#1` (`$20 / $200`, 4 staged tranches) |
-| **Sandbox Seller Vault (v2)** | `CA54SOJI43UQHVG3HU2PV2R3VMURMSGASBZQX4E5T3DABEXSNALTJXC2` | [View Contract](https://stellar.expert/explorer/testnet/contract/CA54SOJI43UQHVG3HU2PV2R3VMURMSGASBZQX4E5T3DABEXSNALTJXC2) · Ready for live `open_note_staged` testing |
+| **Open Funding Vault (v2)** | `CAT2ZPZAAJU5QEABUYTEZLVHF45TOLY4ZRT4LQJJNJOJJFCROK5MFEAO` | [View Contract](https://stellar.expert/explorer/testnet/contract/CAT2ZPZAAJU5QEABUYTEZLVHF45TOLY4ZRT4LQJJNJOJJFCROK5MFEAO) · Active Funding Note `#1` (`$21 / $200`, 4 staged tranches) |
+| **Sandbox Seller Vault (v2)** | `CA54SOJI43UQHVG3HU2PV2R3VMURMSGASBZQX4E5T3DABEXSNALTJXC2` | [View Contract](https://stellar.expert/explorer/testnet/contract/CA54SOJI43UQHVG3HU2PV2R3VMURMSGASBZQX4E5T3DABEXSNALTJXC2) · Active Funding Note `#1` (`$0 / $150`, 4 staged tranches) |
 | **Delinquency Proof Vault (v2)** | `CDI3CDPPMPMTEGT4FYAKHFDHAKZNYYJ3K75D3RYUO2AIOZTHQQO3BERK` | [View Contract](https://stellar.expert/explorer/testnet/contract/CDI3CDPPMPMTEGT4FYAKHFDHAKZNYYJ3K75D3RYUO2AIOZTHQQO3BERK) · Proves locked-principal return + 30d workout |
 | **Settlement Asset (Test USDC SAC)** | `CD2VOGM7FSUTJOGMJTQYOO5FGMNSHABEBHJCIRLZ3MZPX7UJ3Z27JZYB` | [View Contract](https://stellar.expert/explorer/testnet/contract/CD2VOGM7FSUTJOGMJTQYOO5FGMNSHABEBHJCIRLZ3MZPX7UJ3Z27JZYB) · Issuer `GCWT6JKS...QBB4L` |
 | **On-Chain Endpoint Commitment** | `44ed0deb55672342153a26571f793f2990b1eb80eb84bd6fe6a783a5483d0e60` | [Commit Tx](https://stellar.expert/explorer/testnet/tx/0298f57ac59200ae556ed9a10e27a22aeec8a42cef8ea22ad88008c30dcde75a) · `https://accrua.ovlelab.com/api/x402/market-brief` |
-| **Live x402 \$1.00 Settlement Tx** | `7f92f7e20148978620ac44271a8f24ca07170f23d4395afc522dcef012915f67` | [View Tx](https://stellar.expert/explorer/testnet/tx/7f92f7e20148978620ac44271a8f24ca07170f23d4395afc522dcef012915f67) · Fee-sponsored via self-hosted Stellar x402 facilitator |
-| **Live Soroban `sync()` 80/20 Split Tx** | `43f9c003cafc2b6c22dc908b5617a8a49451d10e96f94ce67774eeba7c0822d6` | [View Tx](https://stellar.expert/explorer/testnet/tx/43f9c003cafc2b6c22dc908b5617a8a49451d10e96f94ce67774eeba7c0822d6) · `+$0.80` Seller / `+$0.20` Backers on active Note `#3` |
+| **Live x402 \$1.00 Settlement Tx** | `8d15ceae44858fbff1a6dc0f8b4b125a23f8de913a3adbb2f5acd7e4dd505e61` | [View Tx](https://stellar.expert/explorer/testnet/tx/8d15ceae44858fbff1a6dc0f8b4b125a23f8de913a3adbb2f5acd7e4dd505e61) · Fee-sponsored via self-hosted Stellar x402 facilitator |
+| **Live Soroban `sync()` 80/20 Split Tx** | `e1d0729fe3e657ab9d8f293371bc38a6620355d9174dd5d4cc384ac88e9c7e4f` | [View Tx](https://stellar.expert/explorer/testnet/tx/e1d0729fe3e657ab9d8f293371bc38a6620355d9174dd5d4cc384ac88e9c7e4f) · `+$0.80` Seller / `+$0.20` Backers on active Note `#3` |
 
 See **[TESTNET_PROOF.md](TESTNET_PROOF.md)** for the full table of all **34 Horizon-verified transactions** across:
 - **Scenario 1 (4-Stage Repaid Note `#1`):** `1,000 USDC` raised across 4 × `250 USDC` tranches → automatic stage unlocks (`StageReleased`) → exact `1,200 USDC` claimed (`465 + 480 + 255`), vault balance `0`.
@@ -71,7 +72,7 @@ See **[TESTNET_PROOF.md](TESTNET_PROOF.md)** for the full table of all **34 Hori
 ## How Accrua Works
 
 1. **Deploy Non-Custodial Vault:** A seller deploys a dedicated `accrua-vault` via `accrua-factory` and commits the SHA-256 hash of their canonical x402 API endpoint on-chain (`set_endpoint_commitment`).
-2. **Issue & Fund a Staged Note (`open_note_staged`):** The seller configures raise target, fixed repayment cap (`1.10x–1.30x`), take rate (`5%–60%`), funding window, term, and milestone stages (`1–12`). When backers fill the note, **Stage 1** releases upfront while remaining stages stay locked in `accounted_balance` escrow.
+2. **Issue & Fund a Staged Note (`open_note_staged`):** The seller configures raise target, fixed repayment cap (`1.10x-1.30x`), take rate (`5%-60%`), funding window, term, and milestone stages (`1-12`). When backers fill the note, **Stage 1** releases upfront while remaining stages stay locked in `accounted_balance` escrow.
 3. **Verify, Settle & Split Every Paid API Call:** Before signing any `HTTP 402` challenge, the **Accrua Routing Guard** checks `payTo === VAULT_ID` and `asset === USDC_SAC_ID`. Settled USDC splits atomically (`80%` seller / `20%` backers), and each repayment milestone automatically unlocks the next principal stage (`StageReleased`).
 4. **O(1) Pro-Rata Claims & Auto-Close:** Backers claim accrued USDC at any ledger via an `O(1)` cumulative per-share index. Note shares are transferable on-chain during repayment. Once `repaid == repay_cap`, the note closes and `100%` of future API revenue flows straight to the seller.
 
@@ -81,24 +82,24 @@ See **[TESTNET_PROOF.md](TESTNET_PROOF.md)** for the full table of all **34 Hori
 
 The hardest problem in uncollateralized revenue-based financing is **payment diversion** (raising upfront capital and redirecting API `payTo` revenue to a private wallet) and **Sybil wash-trading**. Accrua addresses both across three layers:
 
-### Layer 1 — Cryptographic Client Routing Guard & On-Chain Commitment Lock
+### Layer 1: Cryptographic Client Routing Guard & On-Chain Commitment Lock
 - Every vault publishes a machine-readable binding at [`/.well-known/accrua-x402.json`](https://accrua.ovlelab.com/.well-known/accrua-x402.json) and stores the endpoint SHA-256 on-chain via `set_endpoint_commitment(origin_hash)`.
 - While any note is active, changing the commitment reverts on-chain (`Error::EndpointLockedWhileActive = 21`).
 - Clients verify `HTTP 402 payTo === VAULT_ID` before signing. Trigger **Test Diversion Guard** in `/app/simulator` (or **Simulate Diversion** in `/app/vaults`) to watch a simulated rogue `payTo` attack get intercepted with **`$0.00` spent** and trust score drop to **`Grade F`**.
 
-### Layer 2 — Staged Principal Payouts (`open_note_staged`, 1–12 Tranches)
-- Rather than requiring cash-constrained builders to lock upfront collateral, principal splits into milestone tranches (e.g., `4` stages on a `$1,000` note = `$250` per stage).
+### Layer 2: Staged Principal Payouts (`open_note_staged`, 1-12 Tranches)
+- Rather than requiring cash-constrained builders to lock upfront collateral, principal splits into milestone tranches (for example, `4` stages on a `$1,000` note = `$250` per stage).
 - On fill, the builder receives Stage 1 (`$250`) upfront; `$750` remains locked inside `accounted_balance` escrow so `sync()` can never miscount locked principal as API revenue.
-- Each subsequent `$250` tranche unlocks automatically only after backers receive another `$250` in repayments — bounding unrecovered principal exposure to **1 stage** and making wash-trading net-zero (the seller must pay backers `$250` just to unlock `$250`).
+- Each subsequent `$250` tranche unlocks automatically only after backers receive another `$250` in repayments, bounding unrecovered principal exposure to **1 stage** and making wash-trading net-zero (the seller must pay backers `$250` just to unlock `$250`).
 - On delinquency, permissionless `mark_delinquent()` immediately returns all remaining locked principal pro-rata into the backer `O(1)` claim pool (`LockedPrincipalReturned`), steps up the take rate by `+30%` (preserving a `20%` seller operating floor), and locks `settle_default()` for a mandatory **30-day workout window** (`Error::WorkoutNotEnded = 22`).
 - **Honest remaining trade-offs:**
   1. *First stage:* A malicious builder can still take Stage 1 (`$250`) and disappear (loss is bounded to 1 tranche rather than 100%).
   2. *Off-platform diversion:* A builder can still migrate customers to a different domain/endpoint; staging bounds backer loss while Layer 1 detects and blocks diverted `payTo` headers.
   3. *Progressive liquidity:* Each subsequent `$250` stage requires `$1,250` in API sales at a `20%` take rate, so honest builders unlock working capital progressively as revenue proves out.
 
-### Layer 3 — On-Chain Telemetry + Horizon 1-Hop Sybil Underwriting (`/api/safeguards`)
+### Layer 3: On-Chain Telemetry + Horizon 1-Hop Sybil Underwriting (`/api/safeguards`)
 - On-chain storage tracks `distinct_payers`, `top_payer_share_bps`, `direct_revenue`, and `self_paid_revenue` (`payer == seller`).
-- [`/api/safeguards`](https://accrua.ovlelab.com/api/safeguards) combines live HTTP 402 routing verification with a **Stellar Horizon 1-hop account creation scan** (`GET /accounts/{payer}/operations?order=asc`) to detect fresh payer wallets created/funded by the seller, publishing a real-time **Vault Trust Score (`0–100`, Grade `A–F`)**.
+- [`/api/safeguards`](https://accrua.ovlelab.com/api/safeguards) combines live HTTP 402 routing verification with a **Stellar Horizon 1-hop account creation scan** (`GET /accounts/{payer}/operations?order=asc`) to detect fresh payer wallets created/funded by the seller, publishing a real-time **Vault Trust Score (`0-100`, Grade `A-F`)**.
 
 ---
 
@@ -112,7 +113,7 @@ The hardest problem in uncollateralized revenue-based financing is **payment div
 **Core Invariants Verified (Unit Tests + Live Testnet):**
 - `require_auth` on every seller, backer, and payer mutation; `sync`, `expire_note`, `mark_delinquent`, and views are permissionless.
 - Strict escrow accounting (`accounted_balance`) isolates funding escrow, locked staged principal, and unclaimed backer yield from incoming API revenue.
-- `transfer_shares` is restricted strictly to `NoteStatus::Repaying | NoteStatus::Delinquent` (eliminating Funding-phase share-transfer + `refund()` double-dip exploits — `Error::NoteNotRepaying = 8`).
+- `transfer_shares` is restricted strictly to `NoteStatus::Repaying | NoteStatus::Delinquent` (eliminating Funding-phase share-transfer + `refund()` double-dip exploits via `Error::NoteNotRepaying = 8`).
 - `settle_default` enforces `DELINQUENT_WORKOUT_SECS = 30 days` (`Error::WorkoutNotEnded = 22`) so sellers cannot immediately close a delinquent note to dodge stepped-up collection.
 - Checked arithmetic throughout with `overflow-checks = true` enabled in release Wasm builds.
 
@@ -122,30 +123,30 @@ The hardest problem in uncollateralized revenue-based financing is **payment div
 
 Built with Next.js 16, React 19, Tailwind CSS 4, `@stellar/stellar-sdk`, `@x402/core`, `@x402/fetch`, `@x402/stellar`, and Freighter wallet signing.
 
-- **`/`** — Landing page with live Stellar Testnet figures, animated settlement walkthrough, and protocol FAQ.
-- **`/app/vaults`** — Builder/Backer Overview dashboard, live 80/20 revenue split chart, **Staged Escrow Progress bars**, **Underwriting & Routing Guard (Grade `A–F`)**, and one-click live `$1.00` Testnet payment trigger.
-- **`/app/simulator`** — Live x402 Pay API terminal with **5-stage pipeline**, **Test Diversion Guard** attack simulator, Testnet Demo Payers, and Freighter direct signing.
-- **`/app/notes`** — Seller/Backer desk with **`1x–12x` Staged Payout Tranche selector** (`open_note_staged`), protocol-enforced `1.10x–1.30x` cap slider, live Stage 1 / Escrow / Implied APR projections, share funding, claims, and escrow refunds.
-- **`/app/activity`** — Live Soroban event ledger (backwards-paginated across all vaults so fresh Testnet settlements appear instantly) plus verified v2 Testnet proof hashes.
-- **`/app/integrate`** — Interactive **"Connect Your API"** SDK studio: live 4-point cryptographic endpoint & on-chain `endpoint_commitment()` auditor (`/api/verify-endpoint`), 1-click Freighter commitment transaction, and copy-paste Next.js / Express / AI-Agent SDK generators.
-- **`web/src/lib/x402-server.ts`** — Runs an in-process self-hosted Stellar x402 facilitator (`@x402/core/facilitator` + `@x402/stellar/exact/facilitator`) sponsoring fees with a Soroban-safe fee ceiling (`maxTransactionFeeStroops: 5_000_000`), avoiding the `50,000`-stroop rejection ceiling on public reference facilitators (while still supporting an explicit `X402_FACILITATOR_URL` override).
+- **`/`**: Landing page with live Stellar Testnet figures, animated settlement walkthrough, and protocol FAQ.
+- **`/app/vaults`**: Builder/Backer Overview dashboard, live 80/20 revenue split chart, **Staged Escrow Progress bars**, **Underwriting & Routing Guard (Grade `A-F`)**, and one-click live `$1.00` Testnet payment trigger.
+- **`/app/simulator`**: Live x402 Pay API terminal with **5-stage pipeline**, **Test Diversion Guard** attack simulator, Testnet Demo Payers, and Freighter direct signing.
+- **`/app/notes`**: Seller/Backer desk with **`1x-12x` Staged Payout Tranche selector** (`open_note_staged`), protocol-enforced `1.10x-1.30x` cap slider, live Stage 1 / Escrow / Implied APR projections, share funding, claims, and escrow refunds.
+- **`/app/activity`**: Live Soroban event ledger (backwards-paginated across all vaults so fresh Testnet settlements appear instantly) plus verified v2 Testnet proof hashes.
+- **`/app/integrate`**: Interactive **"Connect Your API"** SDK studio with live 4-point cryptographic endpoint and on-chain `endpoint_commitment()` auditor (`/api/verify-endpoint`), 1-click Freighter commitment transaction, and copy-paste Next.js / Express / AI-Agent SDK generators.
+- **`web/src/lib/x402-server.ts`**: Runs an in-process self-hosted Stellar x402 facilitator (`@x402/core/facilitator` + `@x402/stellar/exact/facilitator`) sponsoring fees with a Soroban-safe fee ceiling (`maxTransactionFeeStroops: 5_000_000`), avoiding the `50,000`-stroop rejection ceiling on public reference facilitators (while still supporting an explicit `X402_FACILITATOR_URL` override).
 
 ---
 
 ## Why Stellar Soroban
 
 - **Native Circle USDC SAC:** Eliminates ERC-20 `approve`/`transferFrom` friction and Permit2 overhead for agentic micro-payments.
-- **Deterministic ~5s Finality & Sub-Cent Fees:** Economically viable for `$0.01–$1.00` HTTP 402 API calls where legacy ACH/card rails fail.
+- **Deterministic ~5s Finality & Sub-Cent Fees:** Economically viable for `$0.01-$1.00` HTTP 402 API calls where legacy ACH/card rails fail.
 - **Global Anchor Off-Ramps:** Non-US API and data builders can off-ramp USDC revenue to local fiat via Stellar anchors.
 
 ---
 
 ## Quick Demo Guide (60 Seconds)
 
-1. Open **[https://accrua.ovlelab.com/app/vaults](https://accrua.ovlelab.com/app/vaults)** — inspect live active Note `#3` (`Stage 1/4 · $150 locked`), the live **Open Funding Round** banner, and the **Grade `A` (98/100)** Safeguards card, then toggle **Simulate Diversion** to see it drop to **Grade `F`**.
+1. Open **[https://accrua.ovlelab.com/app/vaults](https://accrua.ovlelab.com/app/vaults)** to inspect live active Note `#3` (`Stage 1/4 · $150 locked`), the live **Open Funding Round** banner, and the **Grade `A` (98/100)** Safeguards card, then toggle **Simulate Diversion** to see it drop to **Grade `F`**.
 2. Click **Send $1.00 API Payment** (or visit **[`/app/simulator`](https://accrua.ovlelab.com/app/simulator)**) to execute a real Stellar Testnet x402 USDC payment + atomic `80/20` vault split and inspect both Stellar Expert transaction hashes and the canonical `https://accrua.ovlelab.com/api/x402/market-brief` challenge.
 3. Click **Test Diversion Guard** in `/app/simulator` to watch a rogue `payTo` challenge get blocked before signing (`$0.00` spent).
-4. Visit **[`/app/notes`](https://accrua.ovlelab.com/app/notes)** → **Fund Note** to back live open Note `#1` (with Freighter + built-in 50 Test USDC faucet or 1-click Testnet Backer), or switch to **Issue Note** to deploy your own Soroban Vault via the Factory and open a staged note (`1x–12x`) on chain.
+4. Visit **[`/app/notes`](https://accrua.ovlelab.com/app/notes)** → **Fund Note** to back live open Note `#1` (with Freighter + built-in 50 Test USDC faucet or 1-click Testnet Backer), or switch to **Issue Note** to deploy a Soroban Vault via the Factory and open a staged note (`1x-12x`) on chain.
 5. Visit **[`/app/integrate`](https://accrua.ovlelab.com/app/integrate)** to run the live 4-point cryptographic audit on any HTTPS x402 API, commit your endpoint SHA-256 on-chain, and copy the 5-line `@accrua/x402` Seller Middleware & AI-Agent Client code.
 
 ---
@@ -158,7 +159,14 @@ stellar contract build
 cargo test --workspace
 ```
 
-### 2. Web App (Next.js 16 Standalone)
+### 2. `@accrua/x402` SDK
+```bash
+cd packages/accrua-x402
+npm install
+npm test
+```
+
+### 3. Web App (Next.js 16 Standalone)
 ```bash
 cd web
 npm ci
@@ -171,9 +179,9 @@ PORT=4110 HOSTNAME=127.0.0.1 \
 ```
 
 ### Environment Variables (Server-Only Secrets)
-No secret keys are committed to this repository. For live demo simulation & self-hosted x402 fee sponsoring on Stellar Testnet, configure these in your server `.env`:
-- `ACCRUA_DEPLOYER_SECRET` — Funded Testnet account used for permissionless `sync()` and x402 facilitator fee sponsoring.
-- `ACCRUA_PAYER_1_SECRET` / `ACCRUA_PAYER_2_SECRET` — Funded Testnet USDC demo payer accounts for `/app/simulator`.
+No secret keys are committed to this repository. For live demo simulation and self-hosted x402 fee sponsoring on Stellar Testnet, configure these in your server `.env`:
+- `ACCRUA_DEPLOYER_SECRET`: Funded Testnet account used for permissionless `sync()` and x402 facilitator fee sponsoring.
+- `ACCRUA_PAYER_1_SECRET` / `ACCRUA_PAYER_2_SECRET`: Funded Testnet USDC demo payer accounts for `/app/simulator`.
 - Optional overrides: `NEXT_PUBLIC_FACTORY_ID`, `NEXT_PUBLIC_VAULT_ID`, `NEXT_PUBLIC_USDC_SAC_ID`, `EVENT_START_LEDGER`, `X402_FACILITATOR_URL`.
 
 ### Production HTTPS
@@ -181,6 +189,8 @@ For standalone VPS deployments without an existing reverse proxy, see [`deploy/s
 
 ---
 
-## License
+## Contributing, Security & License
 
-Released under the [MIT License](LICENSE).
+- **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, test commands, and contract invariants.
+- **Security:** See [SECURITY.md](SECURITY.md) for vulnerability disclosure and protocol threat-model scope.
+- **License:** Released under the [MIT License](LICENSE).

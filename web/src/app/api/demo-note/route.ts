@@ -145,7 +145,6 @@ async function handleIssue(body: {
   let sellerKp: Keypair | null = null;
   let targetVault: string | null = null;
   let deployHash: string | null = null;
-  let replacedNoteId: number | null = null;
 
   if (sandboxSecret) {
     const kp = Keypair.fromSecret(sandboxSecret);
@@ -153,14 +152,9 @@ async function handleIssue(body: {
     for (const vid of factoryVaults) {
       const v = await readVault(vid);
       if (v.seller === kp.publicKey()) {
-        // Reuse sandbox vault if idle OR if its active Funding note has $0 raised yet.
-        const active = v.activeNote ? v.notes.find((n) => n.id === v.activeNote) : null;
-        if (!active) {
-          sellerKp = kp;
-          targetVault = vid;
-        } else if (active.status === "Funding" && active.raised === "0") {
-          await signAndSendContract(kp, vid, "cancel_note", { note_id: active.id });
-          replacedNoteId = active.id;
+        // Reuse the configured sandbox vault ONLY when it has no active note.
+        // Existing open Funding notes (even at $0 raised) are never cancelled.
+        if (!v.activeNote) {
           sellerKp = kp;
           targetVault = vid;
         }
@@ -169,11 +163,12 @@ async function handleIssue(body: {
     }
   }
 
-  // If sandbox vault is already backed or not configured, deploy a fresh Testnet
-  // sandbox vault via the live Factory (capped at 10 vaults so RPC stays instant).
+  // If the default sandbox vault already has an active note (or is not configured),
+  // deploy a fresh Testnet sandbox vault via the live Factory so existing open notes
+  // remain untouched.
   if (!sellerKp || !targetVault) {
     const allVaults = await listVaults();
-    if (allVaults.length >= 10) {
+    if (allVaults.length >= 15) {
       throw new Error(
         "Demo sandbox vault limit reached on Testnet. Connect Freighter to deploy your own personal Soroban vault via the Factory.",
       );
@@ -211,7 +206,6 @@ async function handleIssue(body: {
     noteId: Number(opened.result),
     hash: opened.hash,
     deployHash,
-    replacedNoteId,
   };
 }
 

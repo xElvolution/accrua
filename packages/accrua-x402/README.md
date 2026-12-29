@@ -1,8 +1,8 @@
 # `@accrua/x402`
 
-Zero-dependency TypeScript SDK for binding metered `HTTP 402` (`x402`) APIs to **Accrua Soroban Revenue Vaults** on Stellar — with built-in **AI-Agent Cryptographic Routing Guard**.
+Zero-dependency TypeScript SDK for binding metered `HTTP 402` (`x402`) APIs to **Accrua Soroban Revenue Vaults** on Stellar, with a built-in **AI-Agent Cryptographic Routing Guard**.
 
-## 1. Seller Paywall (5 Lines — Next.js App Router)
+## 1. Seller Paywall (5 Lines, Next.js App Router)
 
 Every unpaid call answers `HTTP 402` pinned strictly to your Soroban Vault (`C...`). Personal `G...` wallets are rejected at startup.
 

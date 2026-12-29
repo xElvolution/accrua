@@ -193,10 +193,8 @@ export function NotesView() {
       setMsg({
         kind: "ok",
         text:
-          `Note #${j.noteId} opened live on Stellar Testnet (vault ${short(j.vault, 6, 4)})` +
-          (j.replacedNoteId
-            ? ` after replacing unfunded $0 sandbox Note #${j.replacedNoteId}.`
-            : ".") +
+          `Note #${j.noteId} opened live on Stellar Testnet` +
+          (j.deployHash ? ` in newly deployed sandbox vault ${short(j.vault, 6, 4)}.` : ` (vault ${short(j.vault, 6, 4)}).`) +
           " Switch to Fund Note to back it now.",
         hash: j.hash,
       });
@@ -800,7 +798,7 @@ export function NotesView() {
                     )}
                   </div>
                   <p className="text-[12px] text-[var(--muted)]">
-                    Demo Seller uses the shared Testnet sandbox vault (if an unfunded $0 demo note is open, it cancels and replaces it transparently; once backed, it deploys a fresh sandbox vault).
+                    Demo Seller deploys a fresh Testnet sandbox vault via the Factory and opens your staged note on-chain without touching existing open notes.
                   </p>
                 </motion.div>
               ) : (

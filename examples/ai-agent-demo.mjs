@@ -28,9 +28,14 @@ async function main() {
   const mRes = await fetch(MANIFEST, { cache: "no-store" });
   if (!mRes.ok) throw new Error(`Manifest fetch failed: HTTP ${mRes.status}`);
   const manifest = await mRes.json();
+  const assetId =
+    manifest.asset ??
+    (typeof manifest.settlementAsset === "string"
+      ? manifest.settlementAsset
+      : manifest.settlementAsset?.contractId ?? manifest.settlementAsset?.sacId ?? "CD2VOGM7FSUTJOGMJTQYOO5FGMNSHABEBHJCIRLZ3MZPX7UJ3Z27JZYB");
   console.log("1) Manifest /.well-known/accrua-x402.json:");
   console.log(`   Vault ID   : ${manifest.vaultId}`);
-  console.log(`   USDC Asset : ${manifest.asset}`);
+  console.log(`   USDC Asset : ${assetId}`);
   console.log(`   Canonical  : ${manifest.canonicalUrl}`);
   console.log(`   SHA-256    : ${manifest.endpointSha256}`);
 

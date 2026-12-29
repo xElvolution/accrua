@@ -154,14 +154,13 @@ export function IntegrateView() {
     }
     setCommitBusy(true);
     try {
-      const res = await buildAndSend(
-        addr,
-        "vault",
-        "set_endpoint_commitment",
-        { origin_hash: hash },
-        wallet.sign,
-        vaultId.trim(),
-      );
+      const res = await buildAndSend(wallet.sign, {
+        source: addr,
+        target: "vault",
+        vault: vaultId.trim(),
+        method: "set_endpoint_commitment",
+        args: { origin_hash: hash },
+      });
       setCommitMsg({
         kind: "ok",
         text: "On-chain endpoint commitment saved to your Soroban Vault.",

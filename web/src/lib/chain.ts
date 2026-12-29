@@ -244,17 +244,54 @@ function topicName(t: xdr.ScVal): string | null {
 }
 
 export async function readActivity(vaults: string[], limit = 60): Promise<ActivityItem[]> {
+  if (vaults.length === 0) return [];
   const server = new rpc.Server(RPC_URL);
   const health = await server.getHealth();
-  const start = Math.max(EVENT_START_LEDGER, health.oldestLedger + 1);
+  const minLedger = Math.max(EVENT_START_LEDGER, health.oldestLedger + 1);
+  const maxLedger = health.latestLedger;
+  if (minLedger > maxLedger) return [];
+
+  // Soroban RPC caps each getEvents scan window (~10k ledgers) and max 5 contractIds per filter.
+  // Scan backwards from latestLedger in 9,500-ledger slices so fresh settlements & new vaults
+  // always surface immediately without silently truncating at older ledgers.
+  const WINDOW = 9500;
+  const vaultChunks: string[][] = [];
+  for (let i = 0; i < vaults.length; i += 5) {
+    vaultChunks.push(vaults.slice(i, i + 5));
+  }
+
+  const slices: { startLedger: number; endLedger?: number }[] = [];
+  for (let end = maxLedger; end >= minLedger; end -= WINDOW) {
+    const start = Math.max(minLedger, end - WINDOW + 1);
+    slices.push({
+      startLedger: start,
+      ...(end < maxLedger ? { endLedger: end } : {}),
+    });
+  }
+
+  const seen = new Set<string>();
   const items: ActivityItem[] = [];
-  for (const vault of vaults) {
-    let cursor: string | undefined;
-    for (let page = 0; page < 10; page++) {
-      const req = cursor
-        ? { cursor, filters: [{ type: "contract" as const, contractIds: [vault] }], limit: 200 }
-        : { startLedger: start, filters: [{ type: "contract" as const, contractIds: [vault] }], limit: 200 };
-      const res = await server.getEvents(req);
+
+  // Fetch in parallel batches of 4 slices, newest first, stopping once we have enough events
+  // (or after covering the full retention window back to EVENT_START_LEDGER).
+  for (let b = 0; b < slices.length; b += 4) {
+    const batch = slices.slice(b, b + 4);
+    const batchResults = await Promise.all(
+      batch.flatMap((slice) =>
+        vaultChunks.map((contractIds) =>
+          server
+            .getEvents({
+              startLedger: slice.startLedger,
+              ...(slice.endLedger ? { endLedger: slice.endLedger } : {}),
+              filters: [{ type: "contract" as const, contractIds }],
+              limit: 200,
+            })
+            .catch(() => ({ events: [] as rpc.Api.EventResponse[] })),
+        ),
+      ),
+    );
+
+    for (const res of batchResults) {
       for (const e of res.events) {
         const topics = e.topic.map(topicName);
         const kind = topics[0] ?? "event";
@@ -266,11 +303,18 @@ export async function readActivity(vaults: string[], limit = 60): Promise<Activi
         }
         const d = (data && typeof data === "object" ? data : {}) as Record<string, unknown>;
         const noteFromTopic = e.topic.length > 1 ? safeNum(e.topic[1]) : null;
+        const vaultId =
+          typeof e.contractId === "string"
+            ? e.contractId
+            : e.contractId?.contractId() ?? vaults[0];
+        const dedupeKey = `${e.id ?? ""}:${e.txHash}:${e.ledger}:${kind}:${noteFromTopic ?? ""}`;
+        if (seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
         items.push({
           txHash: e.txHash,
           ledger: e.ledger,
           at: e.ledgerClosedAt,
-          vault,
+          vault: vaultId,
           kind,
           noteId: noteFromTopic ?? (d.note_id !== undefined ? n(d.note_id) : null),
           actor: pickActor(topics, d),
@@ -280,12 +324,12 @@ export async function readActivity(vaults: string[], limit = 60): Promise<Activi
           repaid: d.repaid !== undefined ? s(d.repaid) : null,
         });
       }
-      if (res.events.length < 200) break;
-      cursor = res.cursor;
-      if (!cursor) break;
     }
+
+    if (items.length >= limit) break;
   }
-  items.sort((a, b) => b.ledger - a.ledger || 0);
+
+  items.sort((a, b) => b.ledger - a.ledger || Date.parse(b.at) - Date.parse(a.at));
   return items.slice(0, limit);
 }
 

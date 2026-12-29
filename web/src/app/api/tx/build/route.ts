@@ -5,7 +5,7 @@ import { FACTORY_ID, NETWORK_PASSPHRASE, RPC_URL, USDC_ISSUER, USDC_SAC_ID, VAUL
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-type Kind = "address" | "u32" | "i128" | "u64";
+type Kind = "address" | "u32" | "i128" | "u64" | "bytes32";
 const ALLOWED: Record<string, Record<string, Kind>> = {
   ["vault:open_note"]: {
     raise_target: "i128",
@@ -22,6 +22,7 @@ const ALLOWED: Record<string, Record<string, Kind>> = {
     term_secs: "u64",
     stage_count: "u32",
   },
+  ["vault:set_endpoint_commitment"]: { origin_hash: "bytes32" },
   ["vault:buy_shares"]: { backer: "address", note_id: "u32", amount: "i128" },
   ["vault:cancel_note"]: { note_id: "u32" },
   ["vault:refund"]: { backer: "address", note_id: "u32" },
@@ -41,6 +42,13 @@ function toNative(kind: Kind, v: unknown): unknown {
     case "i128":
     case "u64":
       return BigInt(String(v));
+    case "bytes32": {
+      const hex = String(v).replace(/^0x/i, "").trim();
+      if (!/^[0-9a-f]{64}$/i.test(hex)) {
+        throw new Error("Expected a 64-character hex SHA-256 hash");
+      }
+      return Buffer.from(hex, "hex");
+    }
   }
 }
 

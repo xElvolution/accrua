@@ -60,7 +60,7 @@ Because `mark_delinquent()` (+30% take-rate step-up) only works if payments *kee
    - The Repayment Cap slider previously allowed `1.05x–2.00x`, which caused an on-chain `Error::InvalidCap` revert outside the contract's `1.10x–1.30x` (`11_000–13_000 bps`) range. Fixed to `1.10x–1.30x`.
    - Added live **Implied Annualized Yield (APR)** to the Note Projection Box based on cap multiple and selected note duration (`30–90d`).
 2. **HTTPS Production Domain Config (`https://accrua.ovlelab.com`):**
-   - Added `deploy/Caddyfile` and `deploy/setup-https.sh` for automatic Let's Encrypt TLS on the VPS (`104.237.13.206`), replacing raw `http://104.237.13.206:4110`.
+   - Added `deploy/Caddyfile` and `deploy/setup-https.sh` for automatic Let's Encrypt TLS on production, replacing the initial raw IP preview URL.
    - Added `INTERNAL_APP_URL` loopback support in `/api/simulate` and `/api/safeguards` to prevent reverse-proxy hairpin NAT failures.
    - Updated `layout.tsx` OpenGraph metadata and `config.ts` canonical URL to `https://accrua.ovlelab.com`.
 3. **Security Credibility & Ecosystem Positioning Polish:**

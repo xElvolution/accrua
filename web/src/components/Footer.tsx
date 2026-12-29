@@ -172,6 +172,7 @@ export function Footer() {
               <li><Link href="/app/simulator" className="transition-colors hover:text-[#d5f518]">x402 Simulator</Link></li>
               <li><Link href="/app/notes" className="transition-colors hover:text-[#d5f518]">Issue &amp; Fund</Link></li>
               <li><Link href="/app/activity" className="transition-colors hover:text-[#d5f518]">Event Ledger</Link></li>
+              <li><Link href="/app/integrate" className="transition-colors hover:text-[#d5f518]">SDK Studio</Link></li>
             </ul>
           </div>
 

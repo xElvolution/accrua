@@ -1,0 +1,39 @@
+{
+  "name": "@accrua/x402",
+  "version": "0.1.0",
+  "description": "Drop-in Stellar Soroban x402 paywall middleware and AI-agent cryptographic Routing Guard for Accrua revenue-based credit vaults.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/*.test.mjs"
+  },
+  "keywords": [
+    "stellar",
+    "soroban",
+    "x402",
+    "http-402",
+    "ai-agents",
+    "revenue-based-financing",
+    "usdc",
+    "accrua"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0"
+  }
+}

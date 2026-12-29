@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  rust-contracts:
+    name: Soroban Contracts (41 Rust Tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Run workspace unit tests
+        run: cargo test --workspace
+      - name: Compile release Wasm artifacts
+        run: cargo build --workspace --release --target wasm32-unknown-unknown
+
+  sdk:
+    name: "@accrua/x402 SDK Build & Tests"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install, build, and test SDK
+        working-directory: packages/accrua-x402
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+
+  web:
+    name: Next.js Web App Production Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install and build web app
+        working-directory: web
+        env:
+          NEXT_PUBLIC_APP_URL: https://accrua.ovlelab.com
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build

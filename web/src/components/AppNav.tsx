@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
-import { ArrowLeft, Compass, CreditCard, FileText, LayoutDashboard, ListOrdered, Menu, Wallet, X } from "lucide-react";
+import { ArrowLeft, Code2, Compass, CreditCard, FileText, LayoutDashboard, ListOrdered, Menu, Wallet, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { LogoMark } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
@@ -14,6 +14,7 @@ const APP_LINKS = [
   { href: "/app/simulator", label: "Pay API", icon: CreditCard },
   { href: "/app/notes", label: "Funding Notes", icon: FileText },
   { href: "/app/activity", label: "Transactions", icon: ListOrdered },
+  { href: "/app/integrate", label: "SDK", icon: Code2 },
 ];
 
 export function AppNav() {

@@ -1,23 +1,46 @@
 # Accrua
 
+[![CI](https://github.com/xElvolution/accrua/actions/workflows/ci.yml/badge.svg)](https://github.com/xElvolution/accrua/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-d5f518.svg?style=flat-square&labelColor=0f1110)](LICENSE)
-[![Release v2.0.0](https://img.shields.io/badge/Release-v2.0.0-10b981.svg?style=flat-square&labelColor=0f1110)](https://github.com/xElvolution/accrua/releases/tag/v2.0.0)
+[![Release v2.1.0](https://img.shields.io/badge/Release-v2.1.0-10b981.svg?style=flat-square&labelColor=0f1110)](https://github.com/xElvolution/accrua/releases/tag/v2.1.0)
 [![Stellar Testnet](https://img.shields.io/badge/Stellar-Testnet%20Protocol%2030-07382b.svg?style=flat-square&labelColor=0f1110)](https://accrua.ovlelab.com)
 
-**On-chain revenue-based credit vaults on Stellar Soroban for x402 paid APIs.**
+**On-chain revenue-based credit vaults on Stellar Soroban for x402 paid APIs and AI agents.**
 
-API builders raise upfront USDC against future per-request revenue. Every customer `HTTP 402` (`x402`) USDC payment routes through the seller's non-custodial Soroban Revenue Vault and splits atomically between the builder (`80%`) and note backers (`20%`) until the fixed repayment cap (`1.10x–1.30x`) is reached.
+Pay-per-call AI and data APIs raise non-dilutive USDC working capital against future `HTTP 402` (`x402`) revenue. Every customer or AI-agent API payment routes through a non-custodial Soroban Revenue Vault and splits atomically (`80%` builder / `20%` backers) until a fixed repayment cap (`1.10x–1.30x`) is reached — protected by **milestone-staged principal tranches**, an **on-chain SHA-256 endpoint lock**, and a **drop-in `@accrua/x402` AI-agent Routing Guard**.
 
 - **Live Web App (HTTPS):** [https://accrua.ovlelab.com](https://accrua.ovlelab.com)
-- **Live Vault Dashboard:** [https://accrua.ovlelab.com/app/vaults](https://accrua.ovlelab.com/app/vaults)
-- **Live x402 Simulator & Diversion Guard:** [https://accrua.ovlelab.com/app/simulator](https://accrua.ovlelab.com/app/simulator)
-- **Live Funding & Issue Note Desk:** [https://accrua.ovlelab.com/app/notes](https://accrua.ovlelab.com/app/notes)
+- **Live Vault Overview & Safeguards:** [https://accrua.ovlelab.com/app/vaults](https://accrua.ovlelab.com/app/vaults)
+- **Live x402 Pay API & Diversion Guard:** [https://accrua.ovlelab.com/app/simulator](https://accrua.ovlelab.com/app/simulator)
+- **Live Funding & Issue Note Desk (Open Notes):** [https://accrua.ovlelab.com/app/notes](https://accrua.ovlelab.com/app/notes)
+- **Live "Connect Your API" SDK Studio:** [https://accrua.ovlelab.com/app/integrate](https://accrua.ovlelab.com/app/integrate)
+- **Drop-In TypeScript SDK:** [`packages/accrua-x402`](packages/accrua-x402) · **Zero-Install AI Agent Demo:** [`examples/ai-agent-demo.mjs`](examples/ai-agent-demo.mjs)
 - **x402 Vault Binding Manifest:** [https://accrua.ovlelab.com/.well-known/accrua-x402.json](https://accrua.ovlelab.com/.well-known/accrua-x402.json)
-- **Live Safeguards & Sybil Audit API:** [https://accrua.ovlelab.com/api/safeguards](https://accrua.ovlelab.com/api/safeguards)
-- **34-Transaction Testnet Proof Log:** [TESTNET_PROOF.md](TESTNET_PROOF.md)
-- **Mentor & Security Architecture Brief:** [MENTOR_REVIEW_BRIEF.md](MENTOR_REVIEW_BRIEF.md)
-- **Investor & Technical Decks:** [Accrua-Overview.pdf](docs/Accrua-Overview.pdf) · [Accrua-Overview-v2.pdf](docs/Accrua-Overview-v2.pdf)
-- **License:** [MIT License](LICENSE)
+- **34+ Transaction Testnet Proof Log:** [TESTNET_PROOF.md](TESTNET_PROOF.md) · **Technical Deck (v2):** [Accrua-Overview-v2.pdf](docs/Accrua-Overview-v2.pdf) · **License:** [MIT](LICENSE)
+
+---
+
+## 5-Line Integration (`@accrua/x402` SDK + AI-Agent Guard)
+
+Any API builder can bind an existing Next.js or Express endpoint to an Accrua Soroban Vault in 5 lines — and any AI agent can verify `payTo === vaultId` + on-chain `endpoint_commitment()` before signing a single stroop of USDC:
+
+```ts
+// Seller API (refuses personal G... wallets at startup)
+import { createNextPaywall } from "@accrua/x402";
+
+export const GET = createNextPaywall({
+  canonicalUrl: "https://your-api.com/api/x402/inference",
+  vaultId: "CB7UF7B3FVQ32EETIPZ2PIYEFDRDIIBGIYQJW6CWKIRM6O3VPHEKYO3S",
+  asset: "CD2VOGM7FSUTJOGMJTQYOO5FGMNSHABEBHJCIRLZ3MZPX7UJ3Z27JZYB",
+  priceStroops: "10000000", // $1.00 USDC
+})(async () => Response.json({ signal: "live inference output" }));
+```
+
+Run the live standalone AI-agent verification & settlement demo in 5 seconds (Node 20+, zero install):
+
+```bash
+node examples/ai-agent-demo.mjs --live-pay
+```
 
 ---
 
@@ -103,7 +126,8 @@ Built with Next.js 16, React 19, Tailwind CSS 4, `@stellar/stellar-sdk`, `@x402/
 - **`/app/vaults`** — Builder/Backer Overview dashboard, live 80/20 revenue split chart, **Staged Escrow Progress bars**, **Underwriting & Routing Guard (Grade `A–F`)**, and one-click live `$1.00` Testnet payment trigger.
 - **`/app/simulator`** — Live x402 Pay API terminal with **5-stage pipeline**, **Test Diversion Guard** attack simulator, Testnet Demo Payers, and Freighter direct signing.
 - **`/app/notes`** — Seller/Backer desk with **`1x–12x` Staged Payout Tranche selector** (`open_note_staged`), protocol-enforced `1.10x–1.30x` cap slider, live Stage 1 / Escrow / Implied APR projections, share funding, claims, and escrow refunds.
-- **`/app/activity`** — Live Soroban event ledger with topic-extracted actor attribution plus verified Testnet links.
+- **`/app/activity`** — Live Soroban event ledger (backwards-paginated across all vaults so fresh Testnet settlements appear instantly) plus verified v2 Testnet proof hashes.
+- **`/app/integrate`** — Interactive **"Connect Your API"** SDK studio: live 4-point cryptographic endpoint & on-chain `endpoint_commitment()` auditor (`/api/verify-endpoint`), 1-click Freighter commitment transaction, and copy-paste Next.js / Express / AI-Agent SDK generators.
 - **`web/src/lib/x402-server.ts`** — Runs an in-process self-hosted Stellar x402 facilitator (`@x402/core/facilitator` + `@x402/stellar/exact/facilitator`) sponsoring fees with a Soroban-safe fee ceiling (`maxTransactionFeeStroops: 5_000_000`), avoiding the `50,000`-stroop rejection ceiling on public reference facilitators (while still supporting an explicit `X402_FACILITATOR_URL` override).
 
 ---
@@ -122,6 +146,7 @@ Built with Next.js 16, React 19, Tailwind CSS 4, `@stellar/stellar-sdk`, `@x402/
 2. Click **Send $1.00 API Payment** (or visit **[`/app/simulator`](https://accrua.ovlelab.com/app/simulator)**) to execute a real Stellar Testnet x402 USDC payment + atomic `80/20` vault split and inspect both Stellar Expert transaction hashes and the canonical `https://accrua.ovlelab.com/api/x402/market-brief` challenge.
 3. Click **Test Diversion Guard** in `/app/simulator` to watch a rogue `payTo` challenge get blocked before signing (`$0.00` spent).
 4. Visit **[`/app/notes`](https://accrua.ovlelab.com/app/notes)** → **Fund Note** to back live open Note `#1` (with Freighter + built-in 50 Test USDC faucet or 1-click Testnet Backer), or switch to **Issue Note** to deploy your own Soroban Vault via the Factory and open a staged note (`1x–12x`) on chain.
+5. Visit **[`/app/integrate`](https://accrua.ovlelab.com/app/integrate)** to run the live 4-point cryptographic audit on any HTTPS x402 API, commit your endpoint SHA-256 on-chain, and copy the 5-line `@accrua/x402` Seller Middleware & AI-Agent Client code.
 
 ---
 

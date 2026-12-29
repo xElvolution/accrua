@@ -2,9 +2,9 @@
 # Helpers for Accrua Stellar testnet runs.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-V=CACR5LWSHDKEO23QNA3OBKYMLK6YD4F6SWUKVHSCG5VQSHAU7J4WO657
-USDC=CCGDGP52FMEDB6JOQGLAWYKAMR6OTYARZ2D73R6QKXJRCJGE6S2V2J65
-LOG=deployments/testnet_runs.log
+V=CB7UF7B3FVQ32EETIPZ2PIYEFDRDIIBGIYQJW6CWKIRM6O3VPHEKYO3S
+USDC=CD2VOGM7FSUTJOGMJTQYOO5FGMNSHABEBHJCIRLZ3MZPX7UJ3Z27JZYB
+LOG=deployments/testnet_runs_v2.log
 pk() { stellar keys public-key "accrua-$1"; }
 
 # call <label> <source> <send|read> -- <fn args...>

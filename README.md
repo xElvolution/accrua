@@ -2,7 +2,7 @@
 
 [![Tests: 48/48 Passing](https://img.shields.io/badge/Tests-41%20Rust%20%2B%207%20SDK%20Passing-10b981.svg?style=flat-square&labelColor=0f1110)](TESTNET_PROOF.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-d5f518.svg?style=flat-square&labelColor=0f1110)](LICENSE)
-[![Release v2.1.0](https://img.shields.io/badge/Release-v2.1.0-10b981.svg?style=flat-square&labelColor=0f1110)](https://github.com/xElvolution/accrua/releases/tag/v2.1.0)
+[![Release v2.2.0](https://img.shields.io/badge/Release-v2.2.0-10b981.svg?style=flat-square&labelColor=0f1110)](https://github.com/xElvolution/accrua/releases/tag/v2.2.0)
 [![Stellar Testnet](https://img.shields.io/badge/Stellar-Testnet%20Protocol%2030-07382b.svg?style=flat-square&labelColor=0f1110)](https://accrua.ovlelab.com)
 
 **On-chain revenue-based credit vaults on Stellar Soroban for x402 paid APIs and AI agents.**
@@ -11,14 +11,26 @@ Pay-per-call AI and data APIs raise non-dilutive USDC working capital against fu
 
 - **Judge & Testnet Testing Guide (90 Seconds):** [JUDGE_GUIDE.md](JUDGE_GUIDE.md)
 - **Live Web App (HTTPS):** [https://accrua.ovlelab.com](https://accrua.ovlelab.com)
-- **Live Vault Overview & Safeguards:** [https://accrua.ovlelab.com/app/vaults](https://accrua.ovlelab.com/app/vaults)
-- **Live x402 Pay API & Diversion Guard:** [https://accrua.ovlelab.com/app/simulator](https://accrua.ovlelab.com/app/simulator)
+- **Live Vault Overview & Multi-Vault Switcher:** [https://accrua.ovlelab.com/app/vaults](https://accrua.ovlelab.com/app/vaults)
+- **Live x402 Pay API (Horizon SDEX Feed + Diversion Guard):** [https://accrua.ovlelab.com/app/simulator](https://accrua.ovlelab.com/app/simulator)
 - **Live Funding & Issue Note Desk (Open Notes):** [https://accrua.ovlelab.com/app/notes](https://accrua.ovlelab.com/app/notes)
 - **Live "Connect Your API" SDK Studio:** [https://accrua.ovlelab.com/app/integrate](https://accrua.ovlelab.com/app/integrate)
 - **Drop-In TypeScript SDK:** [`packages/accrua-x402`](packages/accrua-x402) · **Zero-Install AI Agent Demo:** [`examples/ai-agent-demo.mjs`](examples/ai-agent-demo.mjs)
 - **x402 Vault Binding Manifest:** [https://accrua.ovlelab.com/.well-known/accrua-x402.json](https://accrua.ovlelab.com/.well-known/accrua-x402.json)
 - **34+ Transaction Testnet Proof Log:** [TESTNET_PROOF.md](TESTNET_PROOF.md) · **Technical Deck (v2):** [Accrua-Overview-v2.pdf](docs/Accrua-Overview-v2.pdf)
 - **Project Governance:** [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [MIT License](LICENSE)
+
+---
+
+## Live Product Preview (`https://accrua.ovlelab.com`)
+
+| Landing & Live Settlement Engine | Multi-Option Stellar Wallet Modal (Freighter + 1-Click Testnet Wallet) |
+|---|---|
+| ![Accrua Landing Page](docs/screenshots/landing-hero.png) | ![Connect Stellar Wallet Modal](docs/screenshots/wallet-modal.png) |
+
+| Pay Live x402 API (Live Stellar Horizon SDEX `XLM/USDC` Feed) | Funding Notes Desk (Self-Custody Wallet + 4-Stage Open Rounds) |
+|---|---|
+| ![Pay Live x402 API](docs/screenshots/pay-live-api.png) | ![Funding Notes Desk](docs/screenshots/funding-notes.png) |
 
 ---
 
@@ -54,7 +66,7 @@ Every contract, Wasm hash, and end-to-end scenario below is live on Stellar Test
 |---|---|---|
 | **Accrua v2 Factory** | `CBEZU3TCHXDZTMKHLIWWZVIV3ARVMKLMTNEBYDVK6OK7IH36WRSHQZRL` | [View Contract](https://stellar.expert/explorer/testnet/contract/CBEZU3TCHXDZTMKHLIWWZVIV3ARVMKLMTNEBYDVK6OK7IH36WRSHQZRL) · Wasm `c2450964...37b2` (4,325 B) |
 | **Primary Seller Vault (v2)** | `CB7UF7B3FVQ32EETIPZ2PIYEFDRDIIBGIYQJW6CWKIRM6O3VPHEKYO3S` | [View Contract](https://stellar.expert/explorer/testnet/contract/CB7UF7B3FVQ32EETIPZ2PIYEFDRDIIBGIYQJW6CWKIRM6O3VPHEKYO3S) · Wasm `5bc7443a...ddb6` (37,778 B) · Active x402 Repaying Note `#3` |
-| **Open Funding Vault (v2)** | `CAT2ZPZAAJU5QEABUYTEZLVHF45TOLY4ZRT4LQJJNJOJJFCROK5MFEAO` | [View Contract](https://stellar.expert/explorer/testnet/contract/CAT2ZPZAAJU5QEABUYTEZLVHF45TOLY4ZRT4LQJJNJOJJFCROK5MFEAO) · Active Funding Note `#1` (`$21 / $200`, 4 staged tranches) |
+| **Open Funding Vault (v2)** | `CAT2ZPZAAJU5QEABUYTEZLVHF45TOLY4ZRT4LQJJNJOJJFCROK5MFEAO` | [View Contract](https://stellar.expert/explorer/testnet/contract/CAT2ZPZAAJU5QEABUYTEZLVHF45TOLY4ZRT4LQJJNJOJJFCROK5MFEAO) · Active Funding Note `#1` (`$26 / $200`, 4 staged tranches) |
 | **Sandbox Seller Vault (v2)** | `CA54SOJI43UQHVG3HU2PV2R3VMURMSGASBZQX4E5T3DABEXSNALTJXC2` | [View Contract](https://stellar.expert/explorer/testnet/contract/CA54SOJI43UQHVG3HU2PV2R3VMURMSGASBZQX4E5T3DABEXSNALTJXC2) · Active Funding Note `#1` (`$0 / $150`, 4 staged tranches) |
 | **Delinquency Proof Vault (v2)** | `CDI3CDPPMPMTEGT4FYAKHFDHAKZNYYJ3K75D3RYUO2AIOZTHQQO3BERK` | [View Contract](https://stellar.expert/explorer/testnet/contract/CDI3CDPPMPMTEGT4FYAKHFDHAKZNYYJ3K75D3RYUO2AIOZTHQQO3BERK) · Proves locked-principal return + 30d workout |
 | **Settlement Asset (Test USDC SAC)** | `CD2VOGM7FSUTJOGMJTQYOO5FGMNSHABEBHJCIRLZ3MZPX7UJ3Z27JZYB` | [View Contract](https://stellar.expert/explorer/testnet/contract/CD2VOGM7FSUTJOGMJTQYOO5FGMNSHABEBHJCIRLZ3MZPX7UJ3Z27JZYB) · Issuer `GCWT6JKS...QBB4L` |
@@ -122,14 +134,15 @@ The hardest problem in uncollateralized revenue-based financing is **payment div
 
 ## Web App & Self-Hosted Stellar x402 Facilitator (`web/`)
 
-Built with Next.js 16, React 19, Tailwind CSS 4, `@stellar/stellar-sdk`, `@x402/core`, `@x402/fetch`, `@x402/stellar`, and Freighter wallet signing.
+Built with Next.js 16, React 19, Tailwind CSS 4, `@stellar/stellar-sdk`, `@x402/core`, `@x402/fetch`, `@x402/stellar`, Freighter wallet integration, and a self-custody Browser Testnet Wallet signer.
 
-- **`/`**: Landing page with live Stellar Testnet figures, animated settlement walkthrough, and protocol FAQ.
-- **`/app/vaults`**: Builder/Backer Overview dashboard, live 80/20 revenue split chart, **Staged Escrow Progress bars**, **Underwriting & Routing Guard (Grade `A-F`)**, and one-click live `$1.00` Testnet payment trigger.
-- **`/app/simulator`**: Live x402 Pay API terminal with **5-stage pipeline**, **Test Diversion Guard** attack simulator, Testnet Demo Payers, and Freighter direct signing.
-- **`/app/notes`**: Seller/Backer desk with **`1x-12x` Staged Payout Tranche selector** (`open_note_staged`), protocol-enforced `1.10x-1.30x` cap slider, live Stage 1 / Escrow / Implied APR projections, share funding, claims, and escrow refunds.
+- **`/`**: Instant-load landing page with live Soroban RPC figures, real on-chain `$1.00` x402 payment hero engine, `vault.sync()` settlement walkthrough, and protocol FAQ.
+- **Multi-Option Stellar Wallet Modal (`WalletModal.tsx`)**: Supports **Freighter Extension** (with live Mainnet-vs-Testnet network checks), **1-Click Instant Stellar Testnet Wallet** (local Ed25519 keypair + automatic Friendbot XLM + Test USDC trustline + 50 Test USDC faucet drip), and **Import Testnet Secret Key (`S...`)** so any desktop or mobile visitor can sign real Soroban and x402 transactions immediately.
+- **`/app/vaults`**: Builder/Backer Overview dashboard with a **Factory Vault Switcher** (`Primary x402`, open funding vaults, and `My Vault` with 1-click `+ Deploy My Vault`), live 80/20 revenue split chart, **Staged Escrow Progress bars**, **Underwriting & Routing Guard (Grade `A-F`)**, and one-click live `$1.00` Testnet payment trigger.
+- **`/app/simulator`**: Live x402 Pay API terminal backed by **real Stellar Horizon Mainnet SDEX `XLM/USDC` orderbook and ledger data** (`GET /api/x402/market-brief`), direct connected-wallet x402 signing (Freighter or Browser Wallet), **5-stage pipeline**, and **Test Diversion Guard** attack simulator.
+- **`/app/notes`**: Seller/Backer desk with **`1x-12x` Staged Payout Tranche selector** (`open_note_staged`), protocol-enforced `1.10x-1.30x` cap slider, live Stage 1 / Escrow / Implied APR projections, 1-click personal Factory vault deployment, share funding, claims, and escrow refunds.
 - **`/app/activity`**: Live Soroban event ledger (backwards-paginated across all vaults so fresh Testnet settlements appear instantly) plus verified v2 Testnet proof hashes.
-- **`/app/integrate`**: Interactive **"Connect Your API"** SDK studio with live 4-point cryptographic endpoint and on-chain `endpoint_commitment()` auditor (`/api/verify-endpoint`), 1-click Freighter commitment transaction, and copy-paste Next.js / Express / AI-Agent SDK generators.
+- **`/app/integrate`**: Interactive **"Connect Your API"** SDK studio with live 4-point cryptographic endpoint and on-chain `endpoint_commitment()` auditor (`/api/verify-endpoint`), **Use My Vault** toggle, 1-click on-chain commitment transaction, and copy-paste Next.js / Express / AI-Agent SDK generators.
 - **`web/src/lib/x402-server.ts`**: Runs an in-process self-hosted Stellar x402 facilitator (`@x402/core/facilitator` + `@x402/stellar/exact/facilitator`) sponsoring fees with a Soroban-safe fee ceiling (`maxTransactionFeeStroops: 5_000_000`), avoiding the `50,000`-stroop rejection ceiling on public reference facilitators (while still supporting an explicit `X402_FACILITATOR_URL` override).
 
 ---
@@ -144,11 +157,12 @@ Built with Next.js 16, React 19, Tailwind CSS 4, `@stellar/stellar-sdk`, `@x402/
 
 ## Quick Demo Guide (60 Seconds)
 
-1. Open **[https://accrua.ovlelab.com/app/vaults](https://accrua.ovlelab.com/app/vaults)** to inspect live active Note `#3` (`Stage 1/4 · $150 locked`), the live **Open Funding Round** banner, and the **Grade `A` (98/100)** Safeguards card, then toggle **Simulate Diversion** to see it drop to **Grade `F`**.
-2. Click **Send $1.00 API Payment** (or visit **[`/app/simulator`](https://accrua.ovlelab.com/app/simulator)**) to execute a real Stellar Testnet x402 USDC payment + atomic `80/20` vault split and inspect both Stellar Expert transaction hashes and the canonical `https://accrua.ovlelab.com/api/x402/market-brief` challenge.
-3. Click **Test Diversion Guard** in `/app/simulator` to watch a rogue `payTo` challenge get blocked before signing (`$0.00` spent).
-4. Visit **[`/app/notes`](https://accrua.ovlelab.com/app/notes)** → **Fund Note** to back live open Note `#1` (with Freighter + built-in 50 Test USDC faucet or 1-click Testnet Backer), or switch to **Issue Note** to deploy a Soroban Vault via the Factory and open a staged note (`1x-12x`) on chain.
-5. Visit **[`/app/integrate`](https://accrua.ovlelab.com/app/integrate)** to run the live 4-point cryptographic audit on any HTTPS x402 API, commit your endpoint SHA-256 on-chain, and copy the 5-line `@accrua/x402` Seller Middleware & AI-Agent Client code.
+1. Open **[https://accrua.ovlelab.com/app/vaults](https://accrua.ovlelab.com/app/vaults)** and click **Connect Wallet** in the top bar. Choose **Freighter** (on Testnet) or click **Create & Fund Testnet Wallet** to generate and auto-fund a real self-custody Testnet wallet (`10,000 XLM` + `50 Test USDC`) in ~8 seconds with no extension needed.
+2. Inspect the **Factory Vaults** switcher bar, active Note `#3` (`Stage 1/4 · $150 locked`), and the **Underwriting & Routing Guard** card, then toggle **Simulate Diversion** to see the trust grade drop immediately to **Grade `F`**.
+3. Open **[`/app/simulator`](https://accrua.ovlelab.com/app/simulator)** and click **Pay $1.00 USDC** from your connected wallet (or **Send $1.00 API Payment**) to execute a real Stellar Testnet x402 USDC payment + atomic `80/20` vault split and unlock the **Live Stellar DEX Feed** (`XLM/USDC` bid/ask/spread + live Mainnet ledger).
+4. Click **Test Diversion Guard** in `/app/simulator` to watch a rogue `payTo` challenge get blocked before signing (`$0.00` spent).
+5. Visit **[`/app/notes`](https://accrua.ovlelab.com/app/notes)** → **Fund Note** to back live open Note `#1` with your wallet, or switch to **Issue Note** → **Deploy My Seller Vault** to deploy your own Soroban Revenue Vault via the Factory and see **My Vault** appear in `/app/vaults`.
+6. Visit **[`/app/integrate`](https://accrua.ovlelab.com/app/integrate)** to run the live 4-point cryptographic audit on any HTTPS x402 API, commit your endpoint SHA-256 on-chain, and copy the 5-line `@accrua/x402` Seller Middleware & AI-Agent Client code.
 
 ---
 
